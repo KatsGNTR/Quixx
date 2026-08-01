@@ -30,15 +30,15 @@ The following foundation is complete:
 | Order | Package | Priority | Status | Main dependency |
 | --- | --- | --- | --- | --- |
 | 1 | [AP-01 Desktop browser layout](ap/AP-01-desktop-layout.md) | P0 | Complete | Current UI baseline |
-| 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Planned | Current production release |
+| 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Complete | Current production release |
 | 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Planned | AP-02 operational baseline |
 | 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Planned | AP-03 lifecycle rules |
 | 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | Planned | Sufficient completed human games |
 | 6 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
 
-AP-01 is complete. AP-02 is the recommended next package, followed by AP-03.
-Do not start AP-04 before retention, ownership, and abandoned-session behavior
-are decided in AP-03.
+AP-01 and AP-02 are complete. AP-03 is the recommended next package. Do not
+start AP-04 before retention, ownership, and abandoned-session behavior are
+decided in AP-03.
 
 ## Dependency view
 
@@ -189,6 +189,29 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   management credentials are limited to authenticated administrative tooling,
   never committed, and rotated when exposed.
 - Reason: Minimize credential scope and client exposure.
+
+### D-015 — Required CI protects `main`
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Pull requests and `main` run one combined `Required checks` job.
+  Branch protection requires that check against the current base, applies to
+  the owner, requires linear history and resolved conversations, and blocks
+  force-pushes and deletion.
+- Reason: One stable required context keeps the release gate understandable
+  while covering the TypeScript, Sites, Python, diff, and documentation checks.
+
+### D-016 — Recovery under the current Neon plan
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Until the Neon plan is upgraded, production remains unprotected at
+  the provider level because protected branches are a paid feature. Use the
+  configured six-hour history window, isolated recovery branches, and a strict
+  one-day maximum lifetime for temporary branches.
+- Reason: This records the real provider constraint without pretending a
+  safeguard is enabled; GitHub protection and practiced isolated recovery
+  reduce the remaining operational risk.
 
 ## Planning rules
 

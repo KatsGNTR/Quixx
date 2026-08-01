@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      failure_drill:
+        description: Intentionally fail after validation to test branch protection
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Required checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22.13.0
+          cache: npm
+          package-manager-cache: false
+
+      - name: Install JavaScript dependencies
+        run: npm ci
+
+      - name: Run engine, history, build, and render checks
+        run: npm test
+
+      - name: Check documentation paths
+        run: npm run check:docs
+
+      - name: Check changed lines
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "${EVENT_NAME}" == "pull_request" && -n "${PR_BASE_SHA}" ]]; then
+            base="${PR_BASE_SHA}"
+          elif [[ -n "${EVENT_BEFORE}" && "${EVENT_BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            base="${EVENT_BEFORE}"
+          else
+            base="HEAD^"
+          fi
+          git diff --check "${base}"...HEAD
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: python/pyproject.toml
+
+      - name: Install Python simulator
+        run: python -m pip install -e ./python
+
+      - name: Run Python simulator tests
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONPATH: python/src
+        run: python -m unittest discover -s python/tests -v
+
+      - name: Controlled failure drill
+        if: ${{ inputs.failure_drill == true }}
+        run: |
+          echo "Controlled AP-02 failure drill requested."
+          exit 1

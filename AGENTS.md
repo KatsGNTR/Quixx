@@ -77,9 +77,17 @@ Last verified: 2026-08-01.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 13.
+- Current saved Sites release: version 15, recorded by tag
+  `prod-sites-v15`.
+- GitHub Actions runs the required `Required checks` job for pull requests and
+  `main`. Branch protection requires it, enforces current-base checks for the
+  owner, requires linear history and resolved conversations, and blocks force
+  pushes and branch deletion.
 - Production database: Neon project `ancient-voice-54676683`, branch
   `br-soft-poetry-ash31l78`, database `neondb`, AWS `eu-central-1`.
+- The Neon organization is on the Free plan. The production branch is
+  intentionally unprotected because Neon branch protection requires a paid
+  plan; the configured history window is six hours.
 - Migration `drizzle/0000_smooth_sheva_callister.sql` is applied in
   production.
 - The three Qwixx history tables, two foreign keys, and expected indexes were
@@ -87,6 +95,8 @@ Last verified: 2026-08-01.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
 - The Sites runtime has `DATABASE_URL` configured as a secret.
+- An isolated Neon reset-from-parent recovery drill passed on 2026-08-01; its
+  disposable branch was deleted after verification.
 - The application does not need `NEON_API_KEY`. Never reuse a key pasted into
   a conversation; revoke and rotate exposed keys.
 
@@ -96,6 +106,7 @@ Run these before handing off runtime code changes:
 
 ```bash
 npm test
+npm run check:docs
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=python/src \
   python -m unittest discover -s python/tests -v
 git diff --check

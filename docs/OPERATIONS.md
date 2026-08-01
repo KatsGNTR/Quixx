@@ -7,12 +7,15 @@ Last verified: 2026-08-01.
 | Concern | Current production |
 | --- | --- |
 | Source | <https://github.com/KatsGNTR/Quixx>, public, `main` |
+| Source protection | Required `Required checks`; current-base, linear-history, resolved-conversation enforcement |
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 13 |
+| Saved Sites release | Version 15 (`prod-sites-v15`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
+| Neon plan and protection | Free; provider branch protection unavailable and disabled |
+| Recovery history | Six hours (`history_retention_seconds = 21600`) |
 | Database name | `neondb` |
 | Region | AWS `eu-central-1` |
 
@@ -30,19 +33,48 @@ application.
 - Treat any key pasted into a conversation as exposed and revoke/rotate it.
 - Do not persist short-lived Sites source credentials in Git remotes or config.
 
+## Continuous integration and source protection
+
+`.github/workflows/ci.yml` runs on pull requests targeting `main`, pushes to
+`main`, and manual dispatches. Its single stable `Required checks` context:
+
+- installs locked npm dependencies with an npm cache;
+- runs TypeScript engine and history tests;
+- builds and validates the Sites worker artifact;
+- renders the production worker HTML tests;
+- validates every tracked Markdown path and documentation placement;
+- checks changed lines with `git diff --check`;
+- installs the Python simulator with a pip cache and runs its unit tests without
+  creating bytecode files.
+
+The `main` protection rule requires that context against the current base,
+applies to administrators, requires linear history and resolved conversations,
+and disables force-pushes and branch deletion. It does not require an approval
+because the repository currently has one maintainer. Short feature branches
+and pull requests remain the normal path.
+
+Emergency direct push is intentionally unavailable while protection is active.
+If GitHub Actions itself prevents an urgent repair, the owner must record the
+incident, temporarily change only the blocking protection field, push the
+smallest verified repair, restore the rule immediately, and attach the local
+verification to the incident record.
+
 ## Release workflow
 
 ### Application-only release
 
 1. Confirm the intended diff and a clean understanding of user changes.
-2. Run the relevant tests and `git diff --check`.
-3. Commit and push the exact validated source to GitHub.
-4. Build the Sites artifact from that source.
-5. Validate the worker entry point and hosting manifest.
-6. Save a new Sites version linked to the pushed source commit.
-7. Deploy the saved version using the existing private access policy.
-8. Wait for a successful production deployment.
-9. Open the live URL and run scoped smoke checks.
+2. Run the relevant tests, `npm run check:docs`, and `git diff --check`.
+3. Open a short-lived pull request and wait for `Required checks` to pass.
+4. Merge the exact validated source to GitHub with linear history.
+5. Build the Sites artifact from that source.
+6. Validate the worker entry point and hosting manifest.
+7. Save a new Sites version linked to the pushed source commit.
+8. Deploy the saved version using the existing private access policy.
+9. Wait for a successful production deployment.
+10. Open the live URL and run scoped smoke checks.
+11. Create the matching `prod-sites-v<version>` Git tag and GitHub release with
+    the source commit, migration set, CI run, and verification result.
 
 ### Schema plus application release
 
@@ -76,6 +108,36 @@ For a persistence release:
 
 Do not fetch large state JSON during routine verification.
 
+## Neon branch and recovery policy
+
+The Neon organization is on the Free plan. Neon protected branches are a paid
+feature, so production protection is intentionally unavailable and the
+`production` branch remains `protected: false`. Re-evaluate this decision on a
+plan upgrade and enable protection before expanding access to the database.
+
+The project history window is six hours. No separate scheduled snapshot policy
+is configured. Recovery therefore uses a new isolated branch from retained
+history when possible, or a current child branch plus reset-from-parent for
+schema and operational drills.
+
+Temporary branch conventions:
+
+| Purpose | Name | Maximum lifetime |
+| --- | --- | --- |
+| Migration | `migration-<ticket>-<date>` | 24 hours after verification |
+| Preview or query test | `preview-<branch>-<date>` | 24 hours |
+| Recovery drill | `ops-restore-drill-<date>` | Delete immediately after the drill |
+
+Console-created temporary branches must use a one-day auto-delete setting.
+API- or MCP-created branches do not receive an automatic expiry by default and
+must be deleted explicitly in the same operational session.
+
+On 2026-08-01, recovery branch `br-summer-lake-asi97qoc` was created from
+production. It inherited 3 Qwixx tables, 6 sessions, 118 moves, and 12
+snapshots. A branch-only marker table was added, confirmed absent in production,
+then removed by resetting the branch from its parent. Counts and schema matched
+the baseline afterward, and the branch was deleted.
+
 ## Monitoring
 
 Minimum operational signals:
@@ -91,6 +153,50 @@ Minimum operational signals:
 Logs must not contain `DATABASE_URL`, management keys, raw game write tokens,
 or complete state payloads.
 
+Use compact metadata-only queries for routine health checks:
+
+```sql
+select id, mode, status, human_count, bot_count, latest_sequence,
+       started_at, updated_at, completed_at
+from qwixx_game_sessions
+where status = 'in_progress'
+  and updated_at < now() - interval '30 minutes'
+order by updated_at
+limit 100;
+
+select id, mode, latest_sequence, completed_at
+from qwixx_game_sessions
+where status = 'completed'
+  and final_stats is null
+order by completed_at desc
+limit 100;
+
+with move_health as (
+  select game_id, count(*) as move_count,
+         min(sequence) as first_sequence,
+         max(sequence) as last_sequence
+  from qwixx_game_moves
+  group by game_id
+)
+select game_id, move_count, first_sequence, last_sequence
+from move_health
+where first_sequence <> 1
+   or move_count <> last_sequence
+order by game_id
+limit 100;
+```
+
+These queries deliberately omit `initial_state`, `latest_state`, snapshot
+`state`, commands, identity fields, and token hashes. The 2026-08-01 baseline
+found no missing final statistics and no move-sequence gaps. It found 4 stale
+in-progress sessions and 3 zero-move sessions; AP-03 owns their lifecycle and
+cleanup behavior.
+
+The Sites worker-log review covered 19 recent events and found no database URL,
+Neon key, write-token, or state-payload pattern. Review Neon compute, storage,
+connections, and egress in the provider console at least monthly and after any
+traffic change.
+
 ## Recovery
 
 ### Application rollback
@@ -98,23 +204,32 @@ or complete state payloads.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
+Sites version 14 is the immediate rollback candidate for version 15. Its saved
+record was checked on 2026-08-01 and retains a source commit plus a 42-file tar
+archive. Rollback validation does not mutate production: confirm the version
+record and archive, compare its migration requirements, then deploy that saved
+version only when an incident decision calls for rollback.
+
 ### Database recovery
 
 Use Neon branch restore, point-in-time recovery, or a new recovery branch
 according to the incident. Validate recovered data before changing the
 application connection.
 
-The restore workflow has not yet been rehearsed end-to-end. Formal recovery,
-branch protection, monitoring, and CI work are specified in
-[`ap/AP-02-operations-ci.md`](ap/AP-02-operations-ci.md).
+The isolated reset-from-parent recovery drill has been rehearsed. A historical
+point-in-time recovery is limited to the configured six-hour window and should
+be exercised again after a plan or history-window change.
+
+Release provenance is recorded in [`RELEASES.md`](RELEASES.md).
 
 ## Current operational gaps
 
-- The Neon production branch was not protected at the last verification.
-- GitHub Actions CI and protected-branch requirements are not configured.
+- Neon provider-level branch protection is unavailable on the current Free
+  plan; production remains unprotected until an upgrade.
 - No automated stale-session maintenance job exists.
 - No user-facing sync health indicator exists.
-- Restore and rollback drills are not yet scheduled.
+- Historical point-in-time recovery has not been rehearsed beyond the current
+  six-hour plan window.
 - Retention and deletion policy is not yet implemented.
 
 ## Incident checklist
