@@ -1,65 +1,98 @@
 # Qwixx Strength Lab — Codex Guide
 
-This repository contains a playable Qwixx trainer, a local 2–4 player iPad
-mode, durable human-game history, and a separate high-throughput Python
-simulator. Treat this file as the working contract for future Codex sessions.
+This file is the working contract for future Codex sessions. Keep it concise,
+current, and aligned with the durable references in `docs/`.
+
+## Read order
+
+Before cross-cutting work, read:
+
+1. `README.md` for the product and repository overview.
+2. `docs/plan.md` for priorities, dependencies, and accepted decisions.
+3. The relevant work package in `docs/ap/`.
+4. The affected reference documents:
+   - `docs/ARCHITECTURE.md`
+   - `docs/DATABASE.md`
+   - `docs/UI.md`
+   - `docs/OPERATIONS.md`
 
 ## Product contract
 
-- The current browser UI is accepted. Do not redesign it, move the tablet
-  scorecards, resize the center dice block, or materially change its contrast
-  unless the user explicitly asks.
-- Preserve standard Qwixx rules, simultaneous white actions, colored active-
-  player actions, row locking, penalties, scoring, and end-game behavior.
-- Human-involved trainer and local multiplayer games must remain persistable.
-- Keep the deterministic game engine independent of React and browser APIs so
-  it can later become the authority for online multiplayer.
-- `race-to-lock` is the default trainer policy. `heuristic-v2` remains the
-  move-quality assessment reference unless benchmark evidence justifies a
-  deliberate change.
+- Preserve standard Qwixx rules, simultaneous white actions, colored
+  active-player actions, row locking, penalties, scoring, and end-game
+  behavior.
+- Keep the deterministic game engine independent of React, browser APIs, and
+  transport code.
+- Human-involved trainer and local games must remain persistable.
+- `race-to-lock` remains the trainer default.
+- `heuristic-v2` remains the move-quality assessment reference unless
+  reproducible, seat-balanced evidence justifies a deliberate change.
+- Treat the strength estimate as provisional until it has been calibrated
+  against sufficient human-game data.
+
+## UI contract
+
+- The dedicated iPad table mode is accepted. Do not move its scorecards,
+  resize the central dice hub, or materially change its contrast unless the
+  user explicitly asks.
+- Desktop browser layout improvements are approved under
+  `docs/ap/AP-01-desktop-layout.md`.
+- Desktop work must preserve score-sheet semantics, keyboard access, touch
+  targets, legal-move states, and the separate iPad mode.
+- Do not couple local-table layout to future online-room transport.
 
 ## Architecture map
 
 | Area | Main files | Responsibility |
 | --- | --- | --- |
-| UI | `app/game-client.tsx`, `app/globals.css` | Trainer and local iPad play |
+| UI | `app/game-client.tsx`, `app/globals.css` | Trainer and local-table rendering |
 | Rules and bots | `lib/qwixx.ts` | Serializable state, commands, rules, policies |
 | History client | `lib/game-history-client.ts` | Ordered batches, retry, snapshots, page-exit beacon |
-| History validation | `lib/game-history.ts` | Payload validation and final-stat derivation |
+| History validation | `lib/game-history.ts` | Payload validation and final summaries |
 | History API | `app/api/games/sync/route.ts` | Same-origin, token-protected, idempotent writes |
-| Database | `db/schema.ts`, `db/index.ts`, `drizzle/` | Neon/Drizzle schema and migration |
+| Database | `db/`, `drizzle/` | Neon/Drizzle schema and migrations |
 | Simulation | `python/src/qwixx_sim/` | Vectorized NumPy research simulator |
-| Benchmarks | `scripts/benchmark-*.ts` | Reproducible bot comparisons |
 | Tests | `tests/`, `python/tests/` | Engine, persistence, render, and simulator checks |
 
-See `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, and
-`docs/CODEX_HANDOFF.md` before making cross-cutting changes.
+## Persistence invariants
 
-## Local setup
+- `GameState` and `GameCommand` are the replay source of truth.
+- Every move has a monotonically increasing per-game `sequence`.
+- Writes are idempotent on `(game_id, sequence)`.
+- A session update is accepted only when the supplied random write token hashes
+  to the stored SHA-256 value.
+- Snapshots optimize replay; they do not replace the ordered command stream.
+- Database credentials and administrative keys remain server-only.
+- Schema changes are additive by default, represented in Drizzle, and generated
+  with `npm run db:generate`.
+- Test migrations on a temporary Neon branch and obtain explicit approval
+  before applying them to production.
 
-Requirements: Node.js 22.13 or newer, npm, and Python 3.10 or newer.
+## Current operational state
 
-```bash
-npm ci
-cp .env.example .env
-npm run dev
-```
+Last verified: 2026-08-01.
 
-For database-backed history, set a pooled Neon Postgres connection string in
-the server-only `DATABASE_URL`. The application does not require a Neon API
-key. Never expose either credential in client code or a `NEXT_PUBLIC_*`
-variable, and never commit `.env`.
-
-Python setup is independent:
-
-```bash
-python -m pip install -e ./python
-qwixx-sim --games 100000 --players 3 --skills 0.55,0.72,0.9 --seed 42
-```
+- Authoritative GitHub repository: `https://github.com/KatsGNTR/Quixx.git`,
+  default branch `main`, public visibility.
+- Live site:
+  `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
+- Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
+- Current saved Sites release: version 13.
+- Production database: Neon project `ancient-voice-54676683`, branch
+  `br-soft-poetry-ash31l78`, database `neondb`, AWS `eu-central-1`.
+- Migration `drizzle/0000_smooth_sheva_callister.sql` is applied in
+  production.
+- The three Qwixx history tables, two foreign keys, and expected indexes were
+  verified after migration.
+- Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
+  records were removed afterward.
+- The Sites runtime has `DATABASE_URL` configured as a secret.
+- The application does not need `NEON_API_KEY`. Never reuse a key pasted into
+  a conversation; revoke and rotate exposed keys.
 
 ## Verification gates
 
-Run these before handing off code changes:
+Run these before handing off runtime code changes:
 
 ```bash
 npm test
@@ -68,49 +101,45 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=python/src \
 git diff --check
 ```
 
-For bot changes, also run the relevant seeded benchmark and record its exact
-arguments. Do not present a single unbalanced tournament as policy evidence.
+Documentation-only changes require at least link/path validation and
+`git diff --check`. Run the full suite when documentation changes affect
+commands, package metadata, generated artifacts, or runtime assumptions.
 
-## Persistence invariants
+For bot changes, run the relevant seeded benchmark and record its exact
+arguments. Never present a single unbalanced tournament as policy evidence.
 
-- `GameState` and `GameCommand` are the replay source of truth.
-- Every move has a monotonically increasing per-game `sequence`.
-- Writes are idempotent on `(game_id, sequence)`.
-- A session update is accepted only when its random write token hashes to the
-  stored SHA-256 value.
-- Store credentials only in the server runtime. Browser payloads never contain
-  `DATABASE_URL` or a Neon management key.
-- Schema changes must be additive by default, represented in Drizzle, and
-  generated with `npm run db:generate`.
-- Never run a production migration or deploy without explicit approval after
-  verifying the migration on a temporary Neon branch.
+## Release safety
 
-## Current operational state
+1. Keep source changes narrow and review the exact diff.
+2. Verify a clean, pushed source commit.
+3. Test schema changes on a temporary Neon branch.
+4. Obtain explicit production approval.
+5. Apply and verify the production migration before deploying dependent code.
+6. Build and deploy the exact validated source.
+7. Smoke-test trainer and local multiplayer writes.
+8. Verify ordered moves, snapshots, completion data, identity behavior, and
+   idempotency.
+9. Remove synthetic smoke records.
 
-- Source commit before this documentation work: `b90a49e`.
-- The production Sites runtime already has a pooled `DATABASE_URL` secret.
-- `drizzle/0000_smooth_sheva_callister.sql` was successfully tested on Neon
-  branch `mcp-migration-2026-08-01T12-51-18` (`br-autumn-silence-as89hr4t`).
-- The migration has **not** been applied to production, and the persistence
-  build has **not** been deployed. Do not claim production history works until
-  both actions are approved, performed, and verified.
-- GitHub repository: `https://github.com/KatsGNTR/Quixx.git`. It was empty at
-  handoff; this local checkout is the authoritative source archive.
+See `docs/OPERATIONS.md` for the full runbook.
 
-## Likely next work packages
+## Documentation maintenance
 
-1. With explicit approval, apply the verified migration to the production Neon
-   branch, deploy the current checkpoint, and run a smoke game.
-2. Add an authenticated game-history/stats view with privacy and deletion
-   controls.
-3. Calibrate the strength estimate from collected human games.
-4. Build online rooms around a server-authoritative `GameState` and ordered
-   `GameCommand` stream; keep this separate from local pass-and-play.
+- Keep only `README.md` and `AGENTS.md` as repository-level Markdown files
+  outside `docs/`.
+- Put durable reference documentation in `docs/`.
+- Keep priorities and accepted decisions in `docs/plan.md`.
+- Put each fully specified future work package in its own `docs/ap/*.md`
+  file.
+- Update operational state immediately after production migrations or
+  deployments. Do not leave one-time handoff documents as parallel sources of
+  truth.
+- Repository documentation is written in English for consistency.
 
 ## Editing hygiene
 
 - Preserve unrelated user changes and keep commits narrowly scoped.
-- Use `rg` for code search and additive patches for edits.
+- Use `rg` for search and additive patches for manual edits.
 - Do not commit build output, dependencies, caches, database dumps, or secrets.
-- The `examples/d1/` folder is starter reference material; production history
-  uses Neon, not D1.
+- Keep `.env` ignored and `.env.example` free of live credentials.
+- `examples/d1/` is reference material; production history uses Neon.

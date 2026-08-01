@@ -1,144 +1,130 @@
 # Qwixx Strength Lab
 
-A playable standard-Qwixx implementation with two complementary engines:
+Qwixx Strength Lab is a playable standard-Qwixx trainer with a deterministic
+TypeScript rules engine, local pass-and-play for two to four people, durable
+human-game history, reproducible bot benchmarks, and a separate high-throughput
+Python simulator.
 
-- A browser game for human-vs-agent training and local pass-and-play.
-- A C-backed NumPy batch simulator for fast self-play, calibration, and
-  statistical bootstrap intervals.
+- Live application: <https://qwixx-strength-lab.sora-mastery.chatgpt.site>
+- Source repository: <https://github.com/KatsGNTR/Quixx>
+- Work plan and decisions: [`docs/plan.md`](docs/plan.md)
 
-For a new Codex session, begin with [`AGENTS.md`](AGENTS.md) and the
-[`Codex handoff`](docs/CODEX_HANDOFF.md). Detailed references cover the
-[`architecture`](docs/ARCHITECTURE.md) and
-[`human-game database`](docs/DATABASE.md). Copy `.env.example` to `.env` for
-local configuration; never commit live credentials.
+## Current status
 
-## Browser app
+As of 2026-08-01, the application is deployed on OpenAI Sites and production
+game persistence is active on Neon Postgres. Trainer and local multiplayer
+games that contain at least one human are saved incrementally. The production
+path has been smoke-tested for ordered writes, snapshots, completion summaries,
+idempotent retries, and rejection of an invalid game write token.
+
+The live site is currently private and uses the hosting platform's ChatGPT
+sign-in. The GitHub repository is public. No database credential or Neon
+management token is included in the browser bundle or repository.
+
+## Product surfaces
+
+### Browser trainer
+
+- One human versus two configurable bots.
+- Standard Qwixx scoring, penalties, row locking, and end-game behavior.
+- Legal-move guidance and a provisional strength estimate.
+- Bot policies `heuristic-v1`, `heuristic-v2`, and `race-to-lock`.
+- `race-to-lock` is the trainer default; `heuristic-v2` is the current
+  move-quality reference.
+
+### Local table
+
+- Two to four human players.
+- Browser layout plus a dedicated full-screen iPad table mode.
+- Manual dice flow and simultaneous white actions.
+- Local play remains independent of future online multiplayer transport.
+
+### Durable history
+
+- Initial and latest complete game state.
+- Ordered human and bot commands.
+- A snapshot at sequence zero, every 16 commands, and game completion.
+- Final scores, winners, crosses, penalties, locks, rounds, and assessment
+  counts.
+- Optional owner attribution from trusted Sites identity headers.
+
+High-volume simulations and bot-only research tournaments are deliberately not
+written to the production history database.
+
+## Repository map
+
+| Area | Main files |
+| --- | --- |
+| Browser UI | `app/game-client.tsx`, `app/globals.css` |
+| Rules and bots | `lib/qwixx.ts` |
+| History client and validation | `lib/game-history-client.ts`, `lib/game-history.ts` |
+| History API | `app/api/games/sync/route.ts` |
+| Neon/Drizzle | `db/`, `drizzle/`, `drizzle.config.ts` |
+| Python simulator | `python/src/qwixx_sim/` |
+| Benchmarks | `scripts/benchmark-*.ts` |
+| Tests | `tests/`, `python/tests/` |
+
+## Local development
+
+Requirements: Node.js 22.13 or newer, npm, and optionally Python 3.10 or newer.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-The TypeScript rules engine is in `lib/qwixx.ts`. It accepts serializable
-`GameCommand` events and produces serializable `GameState` snapshots. The UI
-currently supports:
+Copy `.env.example` to the ignored `.env` only when local database-backed
+history is needed. Set a pooled, server-only `DATABASE_URL`. The application
+does not require a Neon management API key.
 
-- one human against two configurable agents;
-- two to four humans in local pass-and-play;
-- legal-move highlighting, penalties, locking, scoring, and game termination;
-- a provisional strength estimate based on per-decision utility loss;
-- deterministic engine seeds and state serialization.
-
-### Durable human-game history
-
-Every game containing a human player is synchronized to Neon Postgres. This
-includes both trainer matches and two-to-four-player local iPad games. The
-browser sends commands to a same-origin server route; the database credential
-is available only to the server runtime.
-
-The history model stores:
-
-- one session record with the initial and latest complete `GameState`;
-- every accepted human and agent `GameCommand`, in order;
-- a reconstruction snapshot at game start, every 16 commands, and at game end;
-- final scores, winners, crosses, penalties, locks, rounds, and assessment counts;
-- the authenticated ChatGPT email/name when identity headers are available.
-
-Anonymous/local play is still persisted. Each browser-created game receives a
-random write token; only its SHA-256 hash is stored, and repeated sync requests
-are idempotent on `(game_id, sequence)`. Failed requests retry with bounded
-backoff, and page exit uses a best-effort final beacon.
-
-Production requires a pooled Neon connection string in the server-only
-`DATABASE_URL` environment variable. Never expose this value through a
-`NEXT_PUBLIC_*` variable or commit it to an env file. Generate an additive
-Postgres migration after schema changes with:
-
-```bash
-npm run db:generate
-```
-
-The checked-in migration creates `qwixx_game_sessions`, `qwixx_game_moves`,
-and `qwixx_game_snapshots`. The batch simulator is intentionally not written
-to this history database; the dataset contains human-involved games only.
-
-### Bot policies and reproducible tournament
-
-The trainer agents now default to `race-to-lock`, the strongest policy in the
-seat-balanced 1–4 player benchmark. `heuristic-v2` remains the human
-move-assessment reference and combines score gain, skipped opportunities,
-lockability, colored follow-ups, opponent progress, penalties, and game-ending
-locks. All research policies are selectable through `GameConfig.botStrategies`:
-
-- `heuristic-v1`: the original one-step baseline;
-- `heuristic-v2`: the phase-aware score and opponent heuristic;
-- `race-to-lock`: an independent policy based on the published absorbing
-  Markov-chain table for expected rolls to reach five marks.
-
-Run the paired-seed, seat-swapped V2 versus Race-to-Lock tournament with:
-
-```bash
-npm run benchmark:bots -- --pairs=10000 --seed=334462
-```
-
-Run every mixed 2–4 player composition plus the matched-seed solo comparison:
-
-```bash
-npm run benchmark:constellations -- --games=2000 --seed=12587351
-```
-
-The head-to-head games use matched dice seeds with the strategies swapping
-starting seats. The constellation benchmark rotates every policy through all
-seat combinations. Reports include win share, average score, penalties, locks,
-game endings, throughput, and score-difference confidence intervals.
-
-### Stage-two online multiplayer
-
-The rules engine contains no browser or React dependencies. An online room can
-therefore store the canonical `GameState`, accept authenticated `GameCommand`
-messages, call `applyCommand`, and broadcast the resulting state. The intended
-stage-two pieces are:
-
-1. authoritative room actor with optimistic command sequence numbers;
-2. WebSocket or server-sent-event transport adapter;
-3. private white-action submissions followed by a simultaneous reveal;
-4. reconnect tokens and persisted room snapshots;
-5. server-side clocks and anti-cheat validation.
-
-The simultaneous white phase is already represented as `whitePending`, and
-same-roll locks are accumulated in `pendingWhiteLocks` before the color phase.
-
-## Python simulation
+Python setup is independent:
 
 ```bash
 python -m pip install -e ./python
 qwixx-sim --games 100000 --players 3 --skills 0.55,0.72,0.9 --seed 42
 ```
 
-See `python/README.md` for the API. The vectorized simulator currently uses the
-original score-and-gap baseline and returns terminal scores, winner masks,
-rounds, penalties, marks, and lock ownership. Fixed seeds make experiments
-reproducible.
-
-On the provided runtime, a reference run of 100,000 three-player games completed
-in 2.48 seconds (about 40,300 games/second). Throughput depends on CPU, NumPy
-build, player count, and policy configuration; run the CLI locally for the
-relevant benchmark.
-
-## Tests
+## Verification
 
 ```bash
 npm test
-PYTHONPATH=python/src python -m unittest discover -s python/tests -v
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=python/src \
+  python -m unittest discover -s python/tests -v
+git diff --check
 ```
 
-## Rating interpretation
+For bot-policy changes, also run the relevant seeded and seat-balanced
+benchmark:
 
-The in-game rating is a training signal, not a population-calibrated Elo. It
-combines move quality against the built-in expert heuristic with score
-differential and reports confidence from the number of observed decisions.
-Use self-play or collected human games to fit a calibrated mapping before
-making comparative claims about player populations.
+```bash
+npm run benchmark:bots -- --pairs=10000 --seed=334462
+npm run benchmark:constellations -- --games=2000 --seed=12587351
+```
+
+## Documentation
+
+- [`AGENTS.md`](AGENTS.md): working contract for Codex and contributors.
+- [`docs/plan.md`](docs/plan.md): prioritized work packages and decision log.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): runtime boundaries and data
+  flow.
+- [`docs/DATABASE.md`](docs/DATABASE.md): production persistence model and
+  invariants.
+- [`docs/UI.md`](docs/UI.md): UI modes, constraints, and approved desktop
+  direction.
+- [`docs/OPERATIONS.md`](docs/OPERATIONS.md): deployment, secrets, smoke tests,
+  and recovery.
+- [`docs/PYTHON_SIMULATOR.md`](docs/PYTHON_SIMULATOR.md): simulator CLI and
+  research notes.
+- [`docs/ap/`](docs/ap/): fully specified future work packages.
+
+## Known product gaps
+
+- There is no user-facing history or replay page yet.
+- A persisted game is not resumed from the database after a reload.
+- Opening or restarting the browser game can create an empty in-progress
+  session; lifecycle cleanup is planned.
+- The strength value is a training signal, not a population-calibrated Elo.
+- Online rooms are not implemented.
 
 Qwixx is a trademark of its respective owner. This independent implementation
 does not include publisher artwork or score-sheet assets.

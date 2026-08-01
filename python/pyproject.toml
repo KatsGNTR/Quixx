@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "qwixx-sim"
 version = "0.1.0"
 description = "Fast vectorized Qwixx self-play and bootstrap analysis"
-readme = "README.md"
+readme = { text = "Fast vectorized Qwixx self-play and bootstrap analysis. Full documentation lives in docs/PYTHON_SIMULATOR.md in the repository.", content-type = "text/markdown" }
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 

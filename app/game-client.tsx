@@ -841,7 +841,7 @@ export default function GameClient() {
           </div>
         </section>
 
-        <aside className="side-panel">
+        <aside className="side-panel" aria-label="Turn and players">
           <section className="action-card">
             <div className="turn-indicator"><span className="pulse-dot" /><p>{prompt}</p></div>
             <h2>{actor?.name ?? "Final scores"}</h2>
@@ -876,6 +876,9 @@ export default function GameClient() {
             </div>
           </section>
 
+        </aside>
+
+        <aside className="secondary-panel" aria-label="Analysis and activity">
           <section className="strength-card">
             <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Strength estimate</h3></div><span className="provisional">Provisional</span></div>
             <div className="rating-line"><strong>{assessment.rating.toLocaleString()}</strong><div><span>{Math.round(assessment.quality * 100)}%</span><small>move quality</small></div></div>

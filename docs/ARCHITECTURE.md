@@ -4,88 +4,115 @@
 
 ```mermaid
 flowchart TD
-    UI["React game UI"] --> Engine["Deterministic rules engine"]
+    UI["React browser UI"] --> Engine["Deterministic Qwixx engine"]
     Engine --> Recorder["History recorder"]
-    Recorder --> API["Same-origin sync API"]
+    Recorder --> API["Same-origin history API"]
     API --> DB["Neon Postgres"]
     Engine --> Bench["TypeScript bot benchmarks"]
-    Sim["NumPy simulator"] --> Research["Bootstrap research outputs"]
+    Simulator["NumPy simulator"] --> Research["Batch research outputs"]
 ```
 
-The browser and research simulator deliberately share game concepts, not a
-runtime. The browser prioritizes exact interactive rules and replayable
-commands. The Python simulator prioritizes vectorized throughput.
+The browser game and research simulator share game concepts but not a runtime.
+The browser prioritizes exact interactive rules and replayable commands. The
+Python simulator prioritizes vectorized throughput.
 
-## Browser game
+## Browser application
 
-`lib/qwixx.ts` owns the serializable `GameState`/`GameCommand` model, legal
-move generation, scoring, locks, turn transitions, end-game detection, and bot
-policies. It has no React or browser dependency. A seeded state plus an ordered
-command stream can therefore be replayed and can later run on an authoritative
-multiplayer server.
+`lib/qwixx.ts` owns the serializable `GameState` and `GameCommand` model,
+legal-move generation, scoring, locks, turn transitions, end-game detection,
+and bot policies. It has no React or browser dependency.
 
-`app/game-client.tsx` renders the trainer and local-table modes. It delegates
-all rule changes to the engine and passes each accepted transition to
-`GameHistoryRecorder`. Bot turns use `advanceBotsWithTrace`, which exposes each
-bot command and resulting state so bot actions are logged just like human
-actions.
+`app/game-client.tsx` renders two product surfaces:
+
+- the browser trainer and standard local-game layout;
+- the dedicated full-screen iPad table mode for two to four humans.
+
+All accepted state transitions go through the engine. Bot turns use
+`advanceBotsWithTrace` so every bot command is logged like a human command.
+UI layout rules and approved responsive changes are documented in
+[`UI.md`](UI.md).
 
 Important engine features for future online play:
 
-- `whitePending` represents simultaneous white-phase choices.
-- `pendingWhiteLocks` accumulates same-roll locks before the colored phase.
-- commands and state are JSON-serializable;
-- deterministic seeds support tests, replays, and matched tournament games.
+- `whitePending` represents simultaneous white-phase choices;
+- `pendingWhiteLocks` accumulates same-roll locks before the colored phase;
+- states and commands are JSON-serializable;
+- deterministic seeds support tests, replay, and matched tournaments.
 
 ## Bot policies
 
 | Policy | Purpose |
 | --- | --- |
 | `heuristic-v1` | Original one-step baseline |
-| `heuristic-v2` | Phase-aware score/opponent heuristic and assessment reference |
-| `race-to-lock` | Markov-table-inspired independent race policy; trainer default |
+| `heuristic-v2` | Phase-aware assessment reference |
+| `race-to-lock` | Markov-table-inspired independent race policy and trainer default |
 
 `scripts/benchmark-bots.ts` performs paired-seed, seat-swapped head-to-head
-games. `scripts/benchmark-constellations.ts` evaluates mixed compositions and
-rotates policies through seats. Preserve seed reporting and seat balance when
-comparing policies.
+games. `scripts/benchmark-constellations.ts` evaluates mixed two-to-four-player
+compositions and rotates policies through seats.
+
+Browser policy comparisons must preserve seed reporting and seat balance. The
+Python simulator currently uses the original score-and-gap baseline and must
+not be described as an exact implementation of current TypeScript policies.
 
 ## History pipeline
 
-`lib/game-history-client.ts` creates a random game UUID and a 32-byte write
-token. It queues the initial state, every accepted command, periodic snapshots,
-and the latest state. Batches contain at most 64 moves, retry with bounded
-exponential backoff, and use a best-effort `sendBeacon` on page exit.
+`lib/game-history-client.ts` owns browser-side recording:
 
-`app/api/games/sync/route.ts` is the only database-facing browser endpoint. It:
+1. Generate a random game UUID and a 32-byte write token.
+2. Send the complete initial state.
+3. Queue each accepted human and bot command.
+4. Attach snapshots at sequence zero, every 16 commands, and game completion.
+5. Retry failed batches with bounded exponential backoff.
+6. Use a best-effort page-exit beacon for the final pending batch.
 
-- accepts at most 750 KB;
-- rejects cross-site requests;
-- validates the complete payload with `lib/game-history.ts`;
-- obtains optional identity from trusted ChatGPT runtime headers;
-- hashes the write token with SHA-256;
+`app/api/games/sync/route.ts` is the only browser-facing database endpoint. It:
+
+- accepts same-origin JSON payloads up to 750 KB;
+- validates complete payload structure;
+- reads optional identity only from trusted Sites headers;
+- hashes the game write token with SHA-256;
 - performs parameterized, idempotent Neon writes;
-- rejects updates whose token does not match the session.
+- rejects a token mismatch for an existing session.
 
-`lib/game-history.ts` also derives final scores, winners, marks, penalties,
-locks, rounds, and assessment counts from a completed state. See
-`docs/DATABASE.md` for storage and replay details.
+`lib/game-history.ts` validates public payloads and derives completed-game
+statistics. See [`DATABASE.md`](DATABASE.md) for the schema, replay rules, and
+privacy boundaries.
 
-## Python simulation
+## Deployment topology
 
-`python/src/qwixx_sim/` implements a NumPy-vectorized batch simulator and
-bootstrap confidence intervals. It returns terminal scores, winner masks,
-rounds, penalties, marks, and lock ownership. It currently uses the original
-score-and-gap baseline rather than the current TypeScript policies, so results
-must not be described as exact browser-bot results.
+| Layer | Platform | Notes |
+| --- | --- | --- |
+| Source | GitHub | Public `KatsGNTR/Quixx` repository, `main` branch |
+| App and API | OpenAI Sites | vinext/Vite build with Cloudflare-compatible ESM worker |
+| Production data | Neon Postgres | Serverless Postgres in AWS `eu-central-1` |
 
-## Deployment shape
+The browser bundle never receives `DATABASE_URL`. The Sites worker accesses
+Neon server-side through `@neondatabase/serverless` and Drizzle's Neon HTTP
+adapter.
 
-The app is built with Vite/vinext and hosted by ChatGPT Sites on Cloudflare.
-Neon is accessed server-side through `@neondatabase/serverless` and Drizzle's
-Neon HTTP adapter. `DATABASE_URL` must be a server-only pooled connection
-string. The static/browser bundle must never contain database credentials.
+Application and schema releases remain separate concerns. A schema migration
+must be compatible and verified in production before code that depends on it
+is deployed. The current production history migration was applied and verified
+on 2026-08-01.
 
-The live site and production data path are separate release concerns: a schema
-migration must be verified and applied before deploying code that writes to the
-new tables.
+## Architectural boundaries
+
+- The engine is authoritative for rules and deterministic transitions.
+- React owns presentation and interaction orchestration, not rules.
+- The history recorder is an asynchronous durability layer, not the engine.
+- Snapshots are replay accelerators, not an independent source of truth.
+- The Python simulator is a research tool and does not write production data.
+- Local pass-and-play remains usable independently of future online rooms.
+- Future online transport must validate commands server-side against a
+  canonical `GameState`.
+
+## Verification surfaces
+
+- `tests/qwixx-engine.test.ts`: rules, serialization, policies, and seat logic.
+- `tests/game-history.test.ts`: payload validation and final summaries.
+- `tests/rendered-html.test.mjs`: production artifact rendering.
+- `python/tests/test_sim.py`: deterministic simulator and bootstrap behavior.
+- `scripts/validate-artifact.sh`: Sites worker and manifest validation.
+
+Release and recovery procedures live in [`OPERATIONS.md`](OPERATIONS.md).
