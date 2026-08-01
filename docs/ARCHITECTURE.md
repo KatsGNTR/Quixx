@@ -6,8 +6,12 @@
 flowchart TD
     UI["React browser UI"] --> Engine["Deterministic Qwixx engine"]
     Engine --> Recorder["History recorder"]
-    Recorder --> API["Same-origin history API"]
-    API --> DB["Neon Postgres"]
+    Recorder --> WriteAPI["Same-origin write API"]
+    HistoryUI["Authenticated history UI"] --> ReadAPI["Owner-scoped history APIs"]
+    HistoryUI --> Replay["Replay validator"]
+    Replay --> Engine
+    WriteAPI --> DB["Neon Postgres"]
+    ReadAPI --> DB
     Engine --> Bench["TypeScript bot benchmarks"]
     Simulator["NumPy simulator"] --> Research["Batch research outputs"]
 ```
@@ -70,7 +74,7 @@ Recorder generations isolate rapid restarts. The UI observes only a small
 waiting/saving/saved/retrying/unavailable state and never receives database
 credentials or technical server errors.
 
-`app/api/games/sync/route.ts` is the only browser-facing database endpoint. It:
+`app/api/games/sync/route.ts` is the browser-facing write endpoint. It:
 
 - accepts same-origin JSON payloads up to 750 KB;
 - validates complete payload structure;
@@ -82,6 +86,18 @@ credentials or technical server errors.
 `lib/game-history.ts` validates public payloads and derives completed-game
 statistics. See [`DATABASE.md`](DATABASE.md) for the schema, replay rules, and
 privacy boundaries.
+
+`app/api/history/` exposes authenticated completed-game list, detail, export,
+and deletion routes. They derive the owner from the stable trusted Sites user
+ID, never from caller input. List queries select only bounded summary fields;
+commands, state, and snapshots load on detail demand. Enumeration-prone routes
+use a per-owner database rate limit, and direct lookups fail closed with the
+same response for missing and foreign games.
+
+`lib/game-replay.ts` validates the contiguous command stream and stored final
+state through the shared engine. Only snapshots that exactly match a
+command-derived state can accelerate seeking. `app/history/` owns replay
+presentation and controls, not replay rules.
 
 ## Deployment topology
 
@@ -106,6 +122,7 @@ on 2026-08-01.
 - React owns presentation and interaction orchestration, not rules.
 - The history recorder is an asynchronous durability layer, not the engine.
 - Snapshots are replay accelerators, not an independent source of truth.
+- Stable Sites user IDs are the account-history authorization boundary.
 - The Python simulator is a research tool and does not write production data.
 - Local pass-and-play remains usable independently of future online rooms.
 - Future online transport must validate commands server-side against a
@@ -115,6 +132,9 @@ on 2026-08-01.
 
 - `tests/qwixx-engine.test.ts`: rules, serialization, policies, and seat logic.
 - `tests/game-history.test.ts`: payload validation and final summaries.
+- `tests/game-history-access.test.ts`: identity, owner scope, pagination, and
+  deletion behavior.
+- `tests/game-replay.test.ts`: deterministic replay, compatibility, and export.
 - `tests/rendered-html.test.mjs`: production artifact rendering.
 - `python/tests/test_sim.py`: deterministic simulator and bootstrap behavior.
 - `scripts/validate-artifact.sh`: Sites worker and manifest validation.

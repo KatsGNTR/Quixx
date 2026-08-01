@@ -49,7 +49,9 @@ Before cross-cutting work, read:
 | Rules and bots | `lib/qwixx.ts` | Serializable state, commands, rules, policies |
 | History client | `lib/game-history-client.ts` | Ordered batches, retry, snapshots, page-exit beacon |
 | History validation | `lib/game-history.ts` | Payload validation and final summaries |
-| History API | `app/api/games/sync/route.ts` | Same-origin, token-protected, idempotent writes |
+| History access and replay | `lib/game-history-access.ts`, `lib/game-history-server.ts`, `lib/game-replay.ts` | Owner scoping, pagination, export, replay validation |
+| History UI | `app/history/` | Private archive, replay controls, export, deletion |
+| History APIs | `app/api/games/sync/route.ts`, `app/api/history/` | Idempotent writes and owner-scoped reads/mutations |
 | Database | `db/`, `drizzle/` | Neon/Drizzle schema and migrations |
 | Simulation | `python/src/qwixx_sim/` | Vectorized NumPy research simulator |
 | Tests | `tests/`, `python/tests/` | Engine, persistence, render, and simulator checks |
@@ -62,6 +64,12 @@ Before cross-cutting work, read:
 - A session update is accepted only when the supplied random write token hashes
   to the stored SHA-256 value.
 - Snapshots optimize replay; they do not replace the ordered command stream.
+- Stable Sites user IDs authorize account history; email is display metadata
+  and a one-time bridge for older trusted rows, never the ongoing owner key.
+- Direct detail, export, and delete queries include the owner predicate and
+  return the same not-found response for missing and foreign games.
+- Anonymous games are never implicitly claimed. A local table game belongs to
+  the signed-in host present on its first durable write.
 - Do not create a durable session before the first accepted command.
 - Lifecycle maintenance may select only compact metadata and counts, never
   state, command, identity, credential, or token payloads.
@@ -80,8 +88,8 @@ Last verified: 2026-08-01.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 16, recorded by tag
-  `prod-sites-v16`.
+- Current saved Sites release: version 17, recorded by tag
+  `prod-sites-v17`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -92,12 +100,16 @@ Last verified: 2026-08-01.
   intentionally unprotected because Neon branch protection requires a paid
   plan; the configured history window is six hours.
 - Migrations `0000_smooth_sheva_callister.sql` and
-  `0001_sour_silver_centurion.sql` are applied in production.
-- The four Qwixx history tables, two foreign keys, and expected indexes were
+  `0001_sour_silver_centurion.sql`, and `0002_nasty_lenny_balinger.sql` are
+  applied in production.
+- The five Qwixx history tables, two foreign keys, and expected indexes were
   verified after migration.
 - Durable history begins with the first accepted command. Sync health is
   visible, stale sessions transition to `abandoned`, and bounded retention is
   enforced by opportunistic six-hour maintenance.
+- Completed history is owner-scoped and rate-limited. Commands drive replay;
+  validated snapshots only accelerate it. Per-game export and cascading
+  deletion are live.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
 - The Sites runtime has `DATABASE_URL` configured as a secret.
@@ -133,9 +145,10 @@ arguments. Never present a single unbalanced tournament as policy evidence.
 4. Obtain explicit production approval.
 5. Apply and verify the production migration before deploying dependent code.
 6. Build and deploy the exact validated source.
-7. Smoke-test trainer and local multiplayer writes.
-8. Verify ordered moves, snapshots, completion data, identity behavior, and
-   idempotency.
+7. Smoke-test trainer and local multiplayer writes plus history list, detail,
+   replay, export, and deletion.
+8. Verify ordered moves, snapshots, completion data, owner isolation,
+   identity behavior, and idempotency.
 9. Remove synthetic smoke records.
 
 See `docs/OPERATIONS.md` for the full runbook.

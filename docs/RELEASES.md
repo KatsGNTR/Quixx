@@ -18,11 +18,12 @@ included.
 | 13 | `590e196` | `0000_smooth_sheva_callister.sql` | Initial production migration and persistence smoke tests | Superseded, known good |
 | 14 | `48542fe` | `0000_smooth_sheva_callister.sql` | AP-01 tests, build, responsive browser QA, and iPad regression matrix | Superseded, rollback candidate |
 | 15 | `prod-sites-v15` | `0000_smooth_sheva_callister.sql` | AP-02 CI, controlled failure, recovery drill, health queries, log audit, and production build | Superseded, rollback candidate |
-| 16 | `prod-sites-v16` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql` | AP-03 recorder tests, sync visibility, isolated migration/maintenance drill, lifecycle health queries, and production build | Current |
+| 16 | `prod-sites-v16` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql` | AP-03 recorder tests, sync visibility, isolated migration/maintenance drill, lifecycle health queries, and production build | Superseded, rollback candidate |
+| 17 | `prod-sites-v17` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-04 owner isolation, cursor pagination, deterministic replay, export/deletion tests, isolated migration verification, and production smoke | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-version 15 retains the immediately preceding production source and archive and
-is the rollback candidate for version 16.
+version 16 retains the immediately preceding production source and archive and
+is the rollback candidate for version 17.
 
 ## Recording a release
 

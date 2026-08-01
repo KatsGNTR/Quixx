@@ -11,7 +11,7 @@ Last verified: 2026-08-01.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 16 (`prod-sites-v16`) |
+| Saved Sites release | Version 17 (`prod-sites-v17`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -19,8 +19,8 @@ Last verified: 2026-08-01.
 | Database name | `neondb` |
 | Region | AWS `eu-central-1` |
 
-The production history schema includes migrations `0000` and `0001` and is
-compatible with the deployed application.
+The production history schema includes migrations `0000`, `0001`, and `0002`
+and is compatible with the deployed application.
 
 ## Secrets
 
@@ -104,7 +104,10 @@ For a persistence release:
 7. Retry a batch and verify no duplicate moves.
 8. Attempt an update with the wrong game write token and expect rejection.
 9. Verify signed-in attribution separately from anonymous-compatible behavior.
-10. Delete synthetic smoke sessions so analytics remain clean.
+10. Verify owner-only history list/detail access, export headers, and replay
+    compatibility for a completed synthetic game.
+11. Delete the synthetic game through the owner API and confirm cascading child
+    removal; clean up any remaining synthetic sessions directly.
 
 Do not fetch large state JSON during routine verification.
 
@@ -131,6 +134,12 @@ Temporary branch conventions:
 Console-created temporary branches must use a one-day auto-delete setting.
 API- or MCP-created branches do not receive an automatic expiry by default and
 must be deleted explicitly in the same operational session.
+
+On 2026-08-01, AP-04 migration branch `br-winter-field-asxt98ve` inherited the
+23-session production baseline. Migration `0002_nasty_lenny_balinger.sql`
+produced only the intended owner column, composite cursor index, and rate-limit
+table. Synthetic two-owner pagination, direct isolation, rate limiting, foreign
+delete denial, and cascading deletion passed. The branch was deleted afterward.
 
 On 2026-08-01, recovery branch `br-summer-lake-asi97qoc` was created from
 production. It inherited 3 Qwixx tables, 6 sessions, 118 moves, and 12
@@ -233,7 +242,7 @@ traffic change.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 15 is the immediate rollback candidate for version 16. Its saved
+Sites version 16 is the immediate rollback candidate for version 17. Its saved
 record retains a source commit plus a deployment archive. Rollback validation
 does not mutate production: confirm the version
 record and archive, compare its migration requirements, then deploy that saved
@@ -257,7 +266,8 @@ Release provenance is recorded in [`RELEASES.md`](RELEASES.md).
   plan; production remains unprotected until an upgrade.
 - Historical point-in-time recovery has not been rehearsed beyond the current
   six-hour plan window.
-- Account-level export, deletion, and explicit resume remain AP-04 work.
+- Account-level bulk export is not implemented; per-game export is available.
+- Explicit resume of unfinished games remains separately unscheduled work.
 
 ## Incident checklist
 

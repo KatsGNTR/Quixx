@@ -99,6 +99,7 @@ export async function POST(request: Request): Promise<Response> {
           human_count,
           bot_count,
           difficulty,
+          owner_user_id,
           owner_email,
           owner_display_name,
           initial_state,
@@ -118,6 +119,7 @@ export async function POST(request: Request): Promise<Response> {
           ${humanCount},
           ${botCount},
           ${difficulty},
+          ${user?.id ?? null},
           ${user?.email ?? null},
           ${user?.displayName ?? null},
           ${JSON.stringify(payload.initialState)}::jsonb,
@@ -133,11 +135,6 @@ export async function POST(request: Request): Promise<Response> {
           END
         )
         ON CONFLICT (id) DO UPDATE SET
-          owner_email = COALESCE(qwixx_game_sessions.owner_email, EXCLUDED.owner_email),
-          owner_display_name = COALESCE(
-            qwixx_game_sessions.owner_display_name,
-            EXCLUDED.owner_display_name
-          ),
           latest_state = CASE
             WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
               THEN EXCLUDED.latest_state

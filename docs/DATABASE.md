@@ -16,11 +16,11 @@ Production persistence has been active since 2026-08-01.
 | Production branch | `br-soft-poetry-ash31l78` (`production`) |
 | Database | `neondb` |
 | Region | AWS `eu-central-1` |
-| Migrations | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql` |
+| Migrations | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` |
 | Runtime secret | Server-only pooled `DATABASE_URL` in Sites |
 
 The migrations are applied in production. Post-release verification confirmed
-four Qwixx tables, two foreign keys, the expected primary and secondary
+five Qwixx tables, two foreign keys, the expected primary and secondary
 indexes, ordered writes, snapshots, final summaries, idempotent retry, and
 write-token rejection. Synthetic smoke records were deleted afterward.
 
@@ -28,14 +28,15 @@ write-token rejection. Synthetic smoke records were deleted afterward.
 
 | Table | Key | Contents |
 | --- | --- | --- |
-| `qwixx_game_sessions` | `id` | Mode, status, counts, optional owner, initial/latest state, final summary, timestamps |
+| `qwixx_game_sessions` | `id` | Mode, status, counts, stable optional owner, initial/latest state, final summary, timestamps |
 | `qwixx_game_moves` | `(game_id, sequence)` | Every ordered human or bot command and actor metadata |
 | `qwixx_game_snapshots` | `(game_id, sequence)` | Initial, periodic, and completion replay states |
 | `qwixx_history_maintenance` | `task` | Last lifecycle attempt, completion, and compact transition/deletion counts |
+| `qwixx_history_rate_limits` | `(owner_user_id, route_key)` | Fixed-window history request counters and timestamps |
 
 Moves and snapshots reference their session with `ON DELETE CASCADE`.
-Secondary indexes support owner history, mode/time reporting, abandoned-session
-maintenance, and actor analysis.
+Secondary indexes support stable-owner completed-history cursors, mode/time
+reporting, abandoned-session maintenance, and actor analysis.
 
 ## Write lifecycle
 
@@ -84,15 +85,17 @@ snapshot, command, identity, or token values.
 - mode, human/bot counts, difficulty, status, and state version;
 - final scores, winners, crosses, penalties, locks, rounds, and assessment
   counts;
-- authenticated Sites email/display name when trusted headers are present.
+- authenticated Sites user ID plus email/display name metadata when trusted
+  headers are present;
+- fixed-window per-owner history route counters without request or game data.
 
 The database does not store the raw game write token, `DATABASE_URL`, a Neon
 management key, dice animation state, or Python batch simulations.
 
 ## Identity and write authorization
 
-- Signed-in Sites requests may attach the trusted user's email and display
-  name to the session.
+- Signed-in Sites requests attach the trusted stable user ID plus email/display
+  metadata on the first durable write.
 - Anonymous-compatible API writes remain supported for environments without
   identity headers.
 - Every game receives a random 32-byte write token.
@@ -100,18 +103,20 @@ management key, dice animation state, or Python batch simulations.
 - Updates to an existing game require the matching token.
 - `(game_id, sequence)` makes retries idempotent.
 
-This is game-scoped write authorization, not yet a complete account history
-authorization model. Account-wide list, export, replay, and deletion endpoints
-must enforce owner checks server-side. See
-[`ap/AP-04-history-replay-privacy.md`](ap/AP-04-history-replay-privacy.md).
+Writes remain game-token scoped. Account history uses a separate authorization
+boundary: every list, detail, export, and delete operation derives the stable
+owner from trusted Sites headers and includes it in the database predicate.
+Older trusted rows may be linked once by matching their stored trusted email;
+new anonymous games are never claimed implicitly.
 
 ## Replay
 
 To reconstruct a game:
 
-1. Load the latest snapshot at or below the requested sequence.
-2. Load later commands in ascending sequence order.
-3. Apply each command through the deterministic engine.
+1. Validate the state version and complete contiguous command stream.
+2. Reconstruct authoritative states by applying commands through the engine.
+3. Accept only snapshots that match the authoritative state at their sequence.
+4. Seek from the nearest accepted snapshot and apply later commands in order.
 
 The initial session state guarantees a replay starting point. Snapshots only
 reduce replay work.
@@ -185,17 +190,17 @@ limit 20;
 
 Avoid routine selection of state or snapshot JSON.
 
-## Privacy and retention
+## Privacy, export, deletion, and retention
 
-AP-03 defines lifecycle retention: completed games remain for 24 months,
+Completed games remain for 24 months,
 played unfinished games for at most about 37 inactive days, and legacy empty
-rows for at most about eight days. Before exposing account history broadly,
-AP-04 must additionally implement:
+rows for at most about eight days. A local table record belongs to the signed-in
+host; other people at that table do not receive separate account copies.
+Anonymous games do not appear in account history.
 
-- per-owner list, export, replay, and deletion behavior;
-- treatment of local-table participants whose game is attached to the host;
-- deletion audit and support procedures;
-- clear user-facing persistence language;
-- monitoring that does not log credentials or raw game write tokens.
-
-These remaining decisions belong to AP-04 in [`plan.md`](plan.md).
+Per-game export version 1 contains public game metadata, the initial state, and
+ordered commands needed for independent replay. It excludes owner identity,
+write-token data, latest-state cache, and snapshots. Owner deletion removes the
+session; foreign keys cascade to all moves and snapshots. No durable deletion
+audit retains the deleted game or owner. Application logs use only generic
+failure class names and aggregate deletion counts.

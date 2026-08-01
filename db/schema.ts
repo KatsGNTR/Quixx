@@ -21,6 +21,7 @@ export const gameSessions = pgTable(
     humanCount: smallint("human_count").notNull(),
     botCount: smallint("bot_count").notNull(),
     difficulty: text("difficulty"),
+    ownerUserId: text("owner_user_id"),
     ownerEmail: text("owner_email"),
     ownerDisplayName: text("owner_display_name"),
     initialState: jsonb("initial_state").notNull(),
@@ -55,6 +56,11 @@ export const gameSessions = pgTable(
       table.ownerEmail,
       table.startedAt,
     ),
+    index("qwixx_game_sessions_owner_completed_idx").on(
+      table.ownerUserId,
+      table.completedAt,
+      table.id,
+    ),
     index("qwixx_game_sessions_mode_started_idx").on(
       table.mode,
       table.startedAt,
@@ -82,6 +88,25 @@ export const historyMaintenance = pgTable("qwixx_history_maintenance", {
   lastAbandonedCount: integer("last_abandoned_count").notNull().default(0),
   lastDeletedCount: integer("last_deleted_count").notNull().default(0),
 });
+
+export const historyRateLimits = pgTable(
+  "qwixx_history_rate_limits",
+  {
+    ownerUserId: text("owner_user_id").notNull(),
+    routeKey: text("route_key").notNull(),
+    windowStartedAt: timestamp("window_started_at", {
+      withTimezone: true,
+      mode: "string",
+    })
+      .notNull()
+      .defaultNow(),
+    requestCount: integer("request_count").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerUserId, table.routeKey] })],
+);
 
 export const gameMoves = pgTable(
   "qwixx_game_moves",

@@ -35,6 +35,29 @@ accepted dimensions or dice geometry.
 - Never expose credentials, response bodies, status codes, or database detail.
 - Use text plus color so the state remains understandable without color alone.
 
+## Account history and replay
+
+The `/history` surface is a separate signed-in archive rather than another
+in-game support card. It uses a compact game list alongside detail-on-demand so
+the browser does not download command or state payloads before a game is
+opened.
+
+- Provide explicit loading, empty, error, and older-page states.
+- Show local/training mode, completion time, player mix, winner, round count,
+  and move count without exposing account identity.
+- State that local table games belong to the signed-in host and anonymous games
+  are not included.
+- Keep replay controls keyboard reachable: start, previous, play/pause, next,
+  end, and a sequence slider.
+- Allow switching between every player's score sheet at the selected move.
+- Show unsupported or corrupt replay versions as a visible compatibility error.
+- Present versioned JSON export and permanent deletion as game-scoped actions;
+  deletion requires confirmation.
+
+The history layout may collapse to a single column on narrow screens. Its
+responsive rules are independent of the accepted full-screen iPad table
+geometry.
+
 ## Shared interaction invariants
 
 - Legal moves come from `lib/qwixx.ts`.

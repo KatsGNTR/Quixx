@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import {
   advanceBots,
@@ -811,6 +812,7 @@ export default function GameClient() {
         <nav className="top-actions" aria-label="Game actions">
           <HistorySyncIndicator status={historyStatus} />
           <span className="mode-chip">{game.players.filter((player) => player.kind === "human").length > 1 ? "Local multiplayer" : "Training match"}</span>
+          <Link className="quiet-button history-link-button" href="/history">History</Link>
           {game.players.length >= 2 && game.players.every((player) => player.kind === "human") && (
             <button className="quiet-button" onClick={enterTableMode}>iPad mode</button>
           )}
