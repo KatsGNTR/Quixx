@@ -20,6 +20,8 @@ The following foundation is complete:
   analysis row;
 - high-throughput Python simulator;
 - production Neon history for human-involved games;
+- deferred first-command persistence, visible sync health, and automated
+  session lifecycle maintenance;
 - OpenAI Sites production deployment;
 - GitHub source repository;
 - consolidated architecture, database, UI, operations, and planning
@@ -31,14 +33,12 @@ The following foundation is complete:
 | --- | --- | --- | --- | --- |
 | 1 | [AP-01 Desktop browser layout](ap/AP-01-desktop-layout.md) | P0 | Complete | Current UI baseline |
 | 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Complete | Current production release |
-| 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Planned | AP-02 operational baseline |
+| 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Complete | AP-02 operational baseline |
 | 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Planned | AP-03 lifecycle rules |
 | 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | Planned | Sufficient completed human games |
 | 6 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
 
-AP-01 and AP-02 are complete. AP-03 is the recommended next package. Do not
-start AP-04 before retention, ownership, and abandoned-session behavior are
-decided in AP-03.
+AP-01 through AP-03 are complete. AP-04 is the recommended next package.
 
 ## Dependency view
 
@@ -212,6 +212,39 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 - Reason: This records the real provider constraint without pretending a
   safeguard is enabled; GitHub protection and practiced isolated recovery
   reduce the remaining operational risk.
+
+### D-017 — Persist from the first command
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: A trainer or local game creates durable history only with its first
+  accepted command. That write includes the true initial state and sequence
+  one; zero-move games are not retained.
+- Reason: Loading, development remounts, and abandoned setup dialogs should
+  not create misleading history records.
+
+### D-018 — Session lifecycle and retention
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Empty legacy sessions become `abandoned` after 24 hours and are
+  deleted seven days later. Played unfinished sessions become `abandoned`
+  after seven days and are deleted 30 days later. Completed sessions are
+  retained for 24 months. Maintenance is idempotent, metadata-only, and runs
+  at most once per six hours after successful sync traffic.
+- Reason: The policy limits stale personal data and storage while retaining a
+  useful recovery and debugging interval and enough completed-game evidence
+  for later calibration.
+
+### D-019 — Resume remains explicit future work
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: AP-03 persistence remains history-only. Reload never silently
+  replaces an active local game with a stored one; explicit resume UX and
+  compatibility behavior belong to AP-04.
+- Reason: Silent restoration can conflict with deliberate new-game intent and
+  needs the ownership and replay rules of AP-04.
 
 ## Planning rules
 

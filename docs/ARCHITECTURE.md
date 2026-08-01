@@ -60,11 +60,15 @@ not be described as an exact implementation of current TypeScript policies.
 `lib/game-history-client.ts` owns browser-side recording:
 
 1. Generate a random game UUID and a 32-byte write token.
-2. Send the complete initial state.
-3. Queue each accepted human and bot command.
+2. Wait until the first accepted human or bot command.
+3. Send that command together with the complete original initial state.
 4. Attach snapshots at sequence zero, every 16 commands, and game completion.
 5. Retry failed batches with bounded exponential backoff.
 6. Use a best-effort page-exit beacon for the final pending batch.
+
+Recorder generations isolate rapid restarts. The UI observes only a small
+waiting/saving/saved/retrying/unavailable state and never receives database
+credentials or technical server errors.
 
 `app/api/games/sync/route.ts` is the only browser-facing database endpoint. It:
 

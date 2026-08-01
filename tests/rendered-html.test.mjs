@@ -54,3 +54,9 @@ test("renders desktop support cards in semantic reading order", async () => {
   assert.ok(strengthCard > secondaryPanel, "strength is first in the secondary panel");
   assert.ok(activityCard > strengthCard, "activity follows strength");
 });
+
+test("renders a non-blocking game-history status", async () => {
+  const html = await renderRootHtml();
+  assert.match(html, /History starts after the first move/);
+  assert.match(html, /role="status"/);
+});

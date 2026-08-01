@@ -9,7 +9,7 @@ history UI is exposed.
 ## Status
 
 - Priority: P1
-- State: Planned
+- State: Complete
 - Product surface: History recorder, sync API, database maintenance, browser UI
 
 ## Context
@@ -26,20 +26,21 @@ after reload.
 
 ### Session creation policy
 
-- Defer durable session creation until the first accepted game command, unless
-  product evidence supports retaining zero-move sessions.
+- Defer durable session creation until the first accepted game command.
 - Preserve the true initial state in the first write.
 - Prevent duplicate recorder creation during React development behavior or
   rapid game restarts.
 
 ### Lifecycle states
 
-- Define semantics for `in_progress`, `completed`, and an abandoned/expired
-  outcome.
-- Define when a new game supersedes the previous local recorder.
-- Define how page reload, navigation, and long inactivity affect status.
-- Decide whether abandoned sessions are deleted, retained with a status, or
-  retained for a limited period.
+- Use `in_progress` after the first command, `completed` after a terminal
+  command, and `abandoned` after the maintenance threshold.
+- Flush pending commands best-effort before a new game replaces the recorder;
+  every new game receives a separate ID, token, and sequence.
+- Page exit sends only pending commands. Reload starts a new local game and
+  does not silently restore history.
+- Allow a matching late write to reactivate an abandoned game before deletion;
+  never downgrade a completed game.
 
 ### Sync visibility
 
@@ -50,15 +51,19 @@ after reload.
 
 ### Maintenance
 
-- Add compact queries for stale in-progress sessions.
-- Implement approved retention or status transition behavior.
+- Run maintenance at most once per six hours, opportunistically after a
+  successful history sync.
+- Mark zero-move legacy sessions abandoned after 24 hours and retain them for
+  another seven days.
+- Mark played `in_progress` sessions abandoned after seven days and retain
+  them for another 30 days.
+- Retain completed sessions for 24 months.
 - Make maintenance idempotent and narrowly scoped.
 - Record counts and failures without selecting full state JSON.
 
 ### Resume boundary
 
-- Decide whether game resume belongs here or AP-04.
-- If resume is deferred, document that persistence is history-only.
+- Defer resume to AP-04; persistence remains history-only in AP-03.
 - Do not silently restore a different game into an active local session.
 
 ## Out of scope
@@ -97,12 +102,31 @@ after reload.
 - Automated cleanup can delete evidence needed for debugging or user history.
 - Resume logic can conflict with explicit new-game intent.
 
-## Open decisions
+## Accepted decisions
 
-- Retention duration for completed games.
-- Threshold and treatment for abandoned sessions.
-- Whether a zero-move explicit local game should be retained.
-- Whether resume ships in this package or AP-04.
+- A zero-move trainer or explicit local game is not retained.
+- Empty legacy rows: abandoned after 24 hours, deleted seven days later.
+- Played unfinished rows: abandoned after seven days, deleted 30 days later.
+- Completed rows: deleted 24 months after completion.
+- Resume remains in AP-04 and must require explicit player intent.
+
+## Implementation and verification
+
+- `GameHistoryRecorder` no longer sends an initialization-only request.
+- The first accepted command includes the original initial state and sequence
+  one.
+- Recorder generations isolate rapid restarts and ignore stale status updates.
+- The browser and iPad table surfaces show waiting, saving, saved, retrying,
+  and unavailable states without exposing technical details.
+- Persistent failures remain on bounded retry and become visibly unavailable
+  after five failed attempts.
+- Migration `0001_sour_silver_centurion.sql` adds lifecycle timestamps, the
+  purge index, and a compact maintenance-run record.
+- Unit coverage includes zero-command, first-command, restart, retry,
+  persistent failure, and completion-summary behavior.
+- The migration and maintenance policy were verified on isolated Neon branch
+  `migration-ap03-20260801`; branch-only fixtures confirmed both status
+  transitions and purge counts.
 
 ## Dependencies
 

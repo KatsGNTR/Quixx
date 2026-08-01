@@ -16,11 +16,11 @@ Production persistence has been active since 2026-08-01.
 | Production branch | `br-soft-poetry-ash31l78` (`production`) |
 | Database | `neondb` |
 | Region | AWS `eu-central-1` |
-| Migration | `drizzle/0000_smooth_sheva_callister.sql` |
+| Migrations | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql` |
 | Runtime secret | Server-only pooled `DATABASE_URL` in Sites |
 
-The migration is applied in production. Post-release verification confirmed
-three Qwixx tables, two foreign keys, the expected primary and secondary
+The migrations are applied in production. Post-release verification confirmed
+four Qwixx tables, two foreign keys, the expected primary and secondary
 indexes, ordered writes, snapshots, final summaries, idempotent retry, and
 write-token rejection. Synthetic smoke records were deleted afterward.
 
@@ -31,6 +31,7 @@ write-token rejection. Synthetic smoke records were deleted afterward.
 | `qwixx_game_sessions` | `id` | Mode, status, counts, optional owner, initial/latest state, final summary, timestamps |
 | `qwixx_game_moves` | `(game_id, sequence)` | Every ordered human or bot command and actor metadata |
 | `qwixx_game_snapshots` | `(game_id, sequence)` | Initial, periodic, and completion replay states |
+| `qwixx_history_maintenance` | `task` | Last lifecycle attempt, completion, and compact transition/deletion counts |
 
 Moves and snapshots reference their session with `ON DELETE CASCADE`.
 Secondary indexes support owner history, mode/time reporting, abandoned-session
@@ -39,10 +40,13 @@ maintenance, and actor analysis.
 ## Write lifecycle
 
 The browser creates a `GameHistoryRecorder` when the game surface initializes
-and again when a new game starts.
+and again when a new game starts. Recorder creation itself performs no durable
+write.
 
-1. The initial payload creates the session and sequence-zero snapshot.
-2. Accepted engine commands receive monotonically increasing sequence numbers.
+1. The first accepted command creates the session and sequence-zero snapshot
+   while preserving the true initial state.
+2. Accepted engine commands receive monotonically increasing sequence numbers
+   beginning at one.
 3. Human and bot commands are sent in ordered batches of at most 64.
 4. The latest complete state accompanies every batch.
 5. Sequence multiples of 16 and the terminal state include a replay snapshot.
@@ -50,9 +54,26 @@ and again when a new game starts.
 7. Network failures retry with bounded backoff while the page is alive.
 8. Page exit attempts one final best-effort beacon.
 
-Current consequence: opening or restarting the browser game can create an
-`in_progress` session with zero moves. Session lifecycle and cleanup are
-specified in [`ap/AP-03-session-lifecycle.md`](ap/AP-03-session-lifecycle.md).
+Opening, development remounts, and zero-move restarts do not create a session.
+Rapid restarts retire the old recorder and isolate the new game ID, write token,
+sequence, and visible sync state.
+
+## Lifecycle and retention
+
+| State | Meaning | Transition or retention |
+| --- | --- | --- |
+| `in_progress` | At least one command saved; game is not terminal | Played rows become abandoned after seven inactive days |
+| `completed` | Terminal state, completion time, and final statistics saved | Deleted 24 months after completion |
+| `abandoned` | Unfinished game exceeded its inactivity threshold | Played rows deleted after 30 more days; empty legacy rows after seven |
+
+Legacy zero-move rows become abandoned after 24 hours. A matching late write
+may reactivate an abandoned row before deletion. A completed row is never
+downgraded by an older or duplicate write.
+
+After a successful history sync, the API opportunistically claims an
+idempotent maintenance run at most once every six hours. The run uses indexed
+metadata and records only transition/deletion counts. It does not select state,
+snapshot, command, identity, or token values.
 
 ## Stored data
 
@@ -147,7 +168,8 @@ where schemaname = 'public'
 order by tablename, indexname;
 
 select id, mode, status, human_count, bot_count,
-       latest_sequence, started_at, updated_at, completed_at
+       latest_sequence, started_at, updated_at, completed_at,
+       abandoned_at, purge_after
 from qwixx_game_sessions
 order by started_at desc
 limit 20;
@@ -165,13 +187,15 @@ Avoid routine selection of state or snapshot JSON.
 
 ## Privacy and retention
 
-Before exposing account history broadly, define and implement:
+AP-03 defines lifecycle retention: completed games remain for 24 months,
+played unfinished games for at most about 37 inactive days, and legacy empty
+rows for at most about eight days. Before exposing account history broadly,
+AP-04 must additionally implement:
 
-- a retention period for completed and abandoned games;
 - per-owner list, export, replay, and deletion behavior;
 - treatment of local-table participants whose game is attached to the host;
 - deletion audit and support procedures;
 - clear user-facing persistence language;
 - monitoring that does not log credentials or raw game write tokens.
 
-These decisions belong to AP-03 and AP-04 in [`plan.md`](plan.md).
+These remaining decisions belong to AP-04 in [`plan.md`](plan.md).

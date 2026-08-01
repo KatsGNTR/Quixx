@@ -172,6 +172,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
     !samePlayers(value.initialState, value.latestState) ||
     !isIntegerBetween(value.latestSequence, 0, 1_000_000) ||
     !Array.isArray(value.moves) ||
+    value.moves.length === 0 ||
     value.moves.length > 64
   ) {
     return null;
@@ -213,8 +214,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
   }
 
   if (
-    (value.moves.length === 0 && value.latestSequence !== 0) ||
-    (value.moves.length > 0 && previousSequence !== value.latestSequence)
+    previousSequence !== value.latestSequence
   ) {
     return null;
   }

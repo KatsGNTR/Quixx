@@ -62,6 +62,9 @@ Before cross-cutting work, read:
 - A session update is accepted only when the supplied random write token hashes
   to the stored SHA-256 value.
 - Snapshots optimize replay; they do not replace the ordered command stream.
+- Do not create a durable session before the first accepted command.
+- Lifecycle maintenance may select only compact metadata and counts, never
+  state, command, identity, credential, or token payloads.
 - Database credentials and administrative keys remain server-only.
 - Schema changes are additive by default, represented in Drizzle, and generated
   with `npm run db:generate`.
@@ -77,8 +80,8 @@ Last verified: 2026-08-01.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 15, recorded by tag
-  `prod-sites-v15`.
+- Current saved Sites release: version 16, recorded by tag
+  `prod-sites-v16`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -88,10 +91,13 @@ Last verified: 2026-08-01.
 - The Neon organization is on the Free plan. The production branch is
   intentionally unprotected because Neon branch protection requires a paid
   plan; the configured history window is six hours.
-- Migration `drizzle/0000_smooth_sheva_callister.sql` is applied in
-  production.
-- The three Qwixx history tables, two foreign keys, and expected indexes were
+- Migrations `0000_smooth_sheva_callister.sql` and
+  `0001_sour_silver_centurion.sql` are applied in production.
+- The four Qwixx history tables, two foreign keys, and expected indexes were
   verified after migration.
+- Durable history begins with the first accepted command. Sync health is
+  visible, stale sessions transition to `abandoned`, and bounded retention is
+  enforced by opportunistic six-hour maintenance.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
 - The Sites runtime has `DATABASE_URL` configured as a secret.

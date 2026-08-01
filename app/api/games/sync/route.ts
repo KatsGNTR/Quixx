@@ -5,6 +5,7 @@ import {
   parseGameSyncPayload,
   type GameSyncMove,
 } from "@/lib/game-history";
+import { runSessionMaintenance } from "@/lib/game-history-maintenance";
 
 export const dynamic = "force-dynamic";
 
@@ -105,7 +106,9 @@ export async function POST(request: Request): Promise<Response> {
           latest_sequence,
           final_stats,
           client_started_at,
-          completed_at
+          completed_at,
+          abandoned_at,
+          purge_after
         ) VALUES (
           ${payload.gameId}::uuid,
           ${writeTokenHash},
@@ -122,7 +125,12 @@ export async function POST(request: Request): Promise<Response> {
           ${payload.latestSequence},
           ${finalStats ? JSON.stringify(finalStats) : null}::jsonb,
           ${payload.startedAt}::timestamptz,
-          ${completed ? new Date().toISOString() : null}::timestamptz
+          ${completed ? new Date().toISOString() : null}::timestamptz,
+          NULL,
+          CASE
+            WHEN ${completed} THEN now() + interval '24 months'
+            ELSE NULL
+          END
         )
         ON CONFLICT (id) DO UPDATE SET
           owner_email = COALESCE(qwixx_game_sessions.owner_email, EXCLUDED.owner_email),
@@ -140,6 +148,8 @@ export async function POST(request: Request): Promise<Response> {
             EXCLUDED.latest_sequence
           ),
           status = CASE
+            WHEN qwixx_game_sessions.status = 'completed'
+              THEN 'completed'
             WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
               THEN EXCLUDED.status
             ELSE qwixx_game_sessions.status
@@ -153,6 +163,25 @@ export async function POST(request: Request): Promise<Response> {
             WHEN EXCLUDED.status = 'completed'
               THEN COALESCE(qwixx_game_sessions.completed_at, EXCLUDED.completed_at)
             ELSE qwixx_game_sessions.completed_at
+          END,
+          abandoned_at = CASE
+            WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
+              AND qwixx_game_sessions.status <> 'completed'
+              THEN NULL
+            ELSE qwixx_game_sessions.abandoned_at
+          END,
+          purge_after = CASE
+            WHEN qwixx_game_sessions.status = 'completed'
+              THEN qwixx_game_sessions.purge_after
+            WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
+              AND EXCLUDED.status = 'completed'
+              THEN COALESCE(
+                qwixx_game_sessions.completed_at,
+                EXCLUDED.completed_at
+              ) + interval '24 months'
+            WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
+              THEN NULL
+            ELSE qwixx_game_sessions.purge_after
           END,
           updated_at = CASE
             WHEN EXCLUDED.latest_sequence >= qwixx_game_sessions.latest_sequence
@@ -231,6 +260,18 @@ export async function POST(request: Request): Promise<Response> {
       | undefined;
     if (!result?.accepted) {
       return json({ saved: false, error: "Game write token was rejected." }, 403);
+    }
+
+    try {
+      const maintenance = await runSessionMaintenance(sql);
+      if (maintenance) {
+        console.info("Game-history maintenance completed", maintenance);
+      }
+    } catch (error) {
+      console.error(
+        "Game-history maintenance failed",
+        error instanceof Error ? error.name : "UnknownError",
+      );
     }
 
     return json({

@@ -8,6 +8,7 @@ The standard application shell serves the trainer and non-full-screen local
 game. It currently contains:
 
 - a top action bar;
+- a compact game-history save indicator in that action bar;
 - the viewed player's full score sheet;
 - the six-dice area inside the score-sheet card;
 - action, player overview, strength estimate, and recent-log cards;
@@ -21,6 +22,18 @@ uses fixed seat-facing score sheets around a shared central dice hub.
 The iPad layout is an accepted product surface. Desktop browser layout work
 must not alter its geometry, rotations, central hub size, or interaction model
 unless the user explicitly expands scope.
+
+The central hub may show the same compact save state without changing its
+accepted dimensions or dice geometry.
+
+## Save-state communication
+
+- Before the first command, explain that history starts with the first move.
+- Show saving and saved states without blocking game controls.
+- Show retrying for transient failures and a persistent unavailable state after
+  repeated failures while bounded retries continue.
+- Never expose credentials, response bodies, status codes, or database detail.
+- Use text plus color so the state remains understandable without color alone.
 
 ## Shared interaction invariants
 
