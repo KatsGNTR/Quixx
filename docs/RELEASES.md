@@ -1,0 +1,35 @@
+# Production release records
+
+Every production deployment has two immutable provenance records:
+
+1. the saved OpenAI Sites version, which retains its source commit and build
+   archive;
+2. a Git tag and GitHub release named `prod-sites-v<version>` pointing to the
+   exact GitHub source commit.
+
+Release notes record the migration set, validation result, and any operational
+drills. Secrets, connection strings, write tokens, and state payloads are never
+included.
+
+## Releases
+
+| Sites version | GitHub source | Migration set | Verification | Result |
+| --- | --- | --- | --- | --- |
+| 13 | `590e196` | `0000_smooth_sheva_callister.sql` | Initial production migration and persistence smoke tests | Superseded, known good |
+| 14 | `48542fe` | `0000_smooth_sheva_callister.sql` | AP-01 tests, build, responsive browser QA, and iPad regression matrix | Superseded, rollback candidate |
+| 15 | `prod-sites-v15` | `0000_smooth_sheva_callister.sql` | AP-02 CI, controlled failure, recovery drill, health queries, log audit, and production build | Current |
+
+The GitHub release for each tag is the detailed completion record. Sites
+version 14 was confirmed on 2026-08-01 to retain a deployable archive and remains
+the immediate application rollback candidate for version 15.
+
+## Recording a release
+
+After a successful deployment:
+
+1. create `prod-sites-v<version>` at the deployed GitHub commit;
+2. create a GitHub release for that tag;
+3. record the Sites version, source commit, migration set, CI run, drills, and
+   smoke-test result in the release notes;
+4. update the current version in `AGENTS.md` and `OPERATIONS.md` as part of the
+   release source whenever the next version is known before deployment.

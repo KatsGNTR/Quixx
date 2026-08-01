@@ -9,13 +9,15 @@ recovery procedures.
 ## Status
 
 - Priority: P0
-- State: Planned
+- State: Complete
+- Completed: 2026-08-01
 - Product surface: Repository, GitHub, OpenAI Sites, Neon
 
 ## Context
 
-The initial production migration and Sites deployment succeeded, and the
-persistence path passed smoke tests. Important safeguards remain manual:
+Before this package, the initial production migration and Sites deployment had
+succeeded and the persistence path had passed smoke tests. Important safeguards
+were still manual:
 
 - no GitHub Actions validation;
 - no required branch checks;
@@ -63,6 +65,25 @@ persistence path passed smoke tests. Important safeguards remain manual:
 - Keep current operational state synchronized in `AGENTS.md` and
   `docs/OPERATIONS.md`.
 
+## Implementation record
+
+- `.github/workflows/ci.yml` provides one stable required context covering the
+  TypeScript/history suite, Sites build, rendered HTML, Python simulator,
+  changed-line validation, and Markdown path checks with npm and pip caches.
+- `scripts/check-markdown-links.mjs` validates local links and enforces the
+  repository documentation placement rule.
+- Shell release helpers retain executable Git modes so the Linux CI and Sites
+  environments can enter the isolated runtime wrapper.
+- GitHub `main` protection requires `Required checks`, a current base, linear
+  history, and resolved conversations; it applies to the owner and blocks force
+  pushes and deletion.
+- Neon production remains unprotected because the organization is on the Free
+  plan. The limitation, six-hour history window, branch naming, one-day maximum
+  lifetime, and cleanup procedure are explicit.
+- An isolated Neon reset-from-parent drill and compact production health queries
+  were executed. The disposable branch was deleted.
+- `docs/RELEASES.md` defines immutable Sites and GitHub provenance records.
+
 ## Out of scope
 
 - User-facing history UI.
@@ -84,12 +105,22 @@ persistence path passed smoke tests. Important safeguards remain manual:
 
 ## Verification
 
-- Trigger CI on a documentation-only change and a runtime change.
-- Demonstrate a controlled failing check.
-- Create and expire a disposable Neon branch.
-- Perform a non-production restore drill.
-- Redeploy or validate redeployability of a known-good Sites version.
-- Review logs for secret and payload leakage.
+- Runtime/repository CI passed in GitHub Actions run `30706504987`; a later
+  documentation-only commit exercised the same pull-request gate.
+- The manual `failure_drill` dispatch produced an intentional failed check and
+  was followed by a successful normal dispatch; both are recorded in the
+  `prod-sites-v15` GitHub release.
+- Disposable Neon branch `br-summer-lake-asi97qoc` was created, changed only on
+  that branch, reset from production, verified, and deleted.
+- The restored branch returned to 3 Qwixx tables, 6 sessions, 118 moves, and 12
+  snapshots; the branch-only marker was absent from production throughout.
+- Sites version 14 retains its source record and 42-file deployable archive and
+  is the immediate version-15 rollback candidate.
+- Nineteen recent Sites worker-log events contained no recognized database URL,
+  Neon key, write-token, or state-payload pattern.
+- Production metadata checks found no completed sessions without final stats
+  and no move-sequence gaps. Four stale sessions and three zero-move sessions
+  remain explicitly assigned to AP-03.
 
 ## Risks
 

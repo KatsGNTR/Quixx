@@ -17,6 +17,11 @@ games that contain at least one human are saved incrementally. The production
 path has been smoke-tested for ordered writes, snapshots, completion summaries,
 idempotent retries, and rejection of an invalid game write token.
 
+GitHub Actions validates every pull request with engine, history, production
+build, rendered HTML, Python simulator, changed-line, and documentation checks.
+The `main` branch requires the combined check and blocks force-pushes and branch
+deletion.
+
 The live site is currently private and uses the hosting platform's ChatGPT
 sign-in. The GitHub repository is public. No database credential or Neon
 management token is included in the browser bundle or repository.
@@ -88,6 +93,7 @@ qwixx-sim --games 100000 --players 3 --skills 0.55,0.72,0.9 --seed 42
 
 ```bash
 npm test
+npm run check:docs
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=python/src \
   python -m unittest discover -s python/tests -v
 git diff --check
@@ -113,6 +119,8 @@ npm run benchmark:constellations -- --games=2000 --seed=12587351
   direction.
 - [`docs/OPERATIONS.md`](docs/OPERATIONS.md): deployment, secrets, smoke tests,
   and recovery.
+- [`docs/RELEASES.md`](docs/RELEASES.md): immutable production provenance and
+  rollback candidates.
 - [`docs/PYTHON_SIMULATOR.md`](docs/PYTHON_SIMULATOR.md): simulator CLI and
   research notes.
 - [`docs/ap/`](docs/ap/): fully specified future work packages.
