@@ -30,8 +30,10 @@ accepted dimensions or dice geometry.
 
 - Before the first command, explain that history starts with the first move.
 - Show saving and saved states without blocking game controls.
-- Show retrying for transient failures and a persistent unavailable state after
-  repeated failures while bounded retries continue.
+- Show retrying for transient failures and `Save delayed` after repeated
+  failures while bounded retries continue.
+- Retry pending writes immediately when the browser comes back online or the
+  page becomes visible; a successful retry must restore the saved state.
 - Never expose credentials, response bodies, status codes, or database detail.
 - Use text plus color so the state remains understandable without color alone.
 
@@ -118,6 +120,11 @@ Target responsive behavior:
 Exact breakpoints should be chosen from content fit rather than device names.
 The current 1100-pixel and 720-pixel breakpoints are starting evidence, not
 immutable values.
+
+The action bar may use a clean second row between 721 and 900 pixels. At mobile
+widths it keeps save health, History, and New game visible; lower-priority mode
+and Rules controls may be hidden. The bar must not introduce horizontal page
+overflow when the local-game iPad control is also present.
 
 ## Visual hierarchy
 

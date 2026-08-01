@@ -88,8 +88,8 @@ Last verified: 2026-08-01.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 17, recorded by tag
-  `prod-sites-v17`.
+- Current saved Sites release: version 18, recorded by tag
+  `prod-sites-v18`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force

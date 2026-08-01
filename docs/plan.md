@@ -310,6 +310,17 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 - Reason: Resuming mutable sessions has conflict and intent semantics that are
   distinct from read-only deterministic replay.
 
+### D-026 — Retryable saves are delayed, not terminally unavailable
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: After repeated client sync failures, label the state `Save delayed`
+  while bounded background retries continue. Retry immediately when the browser
+  comes back online or the page becomes visible, and restore `Saved` after a
+  successful response.
+- Reason: `Save unavailable` implied permanent data loss even when a request had
+  already reached production or was still recoverable through idempotent retry.
+
 ## Planning rules
 
 - Change a work package file when scope, acceptance criteria, dependencies, or

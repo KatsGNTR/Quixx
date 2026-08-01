@@ -58,8 +58,8 @@ const HISTORY_STATUS_COPY: Record<
   saved: { label: "Game saved", compactLabel: "Saved" },
   retrying: { label: "Retrying save", compactLabel: "Retrying" },
   unavailable: {
-    label: "Save unavailable — still retrying",
-    compactLabel: "Save unavailable",
+    label: "Save delayed — still retrying",
+    compactLabel: "Save delayed",
   },
 };
 
@@ -76,6 +76,8 @@ function HistorySyncIndicator({
       className={`history-sync-status status-${status} ${compact ? "compact" : ""}`}
       role="status"
       aria-live="polite"
+      aria-label={copy.label}
+      title={copy.label}
     >
       <i aria-hidden="true" />
       <span>{compact ? copy.compactLabel : copy.label}</span>
@@ -659,9 +661,17 @@ export default function GameClient() {
   useEffect(() => {
     replaceHistoryRecorder(gameRef.current, "trainer");
     const flushOnPageHide = () => historyRef.current?.flushOnPageHide();
+    const retryPendingHistory = () => historyRef.current?.retryNow();
+    const retryWhenVisible = () => {
+      if (document.visibilityState === "visible") retryPendingHistory();
+    };
     window.addEventListener("pagehide", flushOnPageHide);
+    window.addEventListener("online", retryPendingHistory);
+    document.addEventListener("visibilitychange", retryWhenVisible);
     return () => {
       window.removeEventListener("pagehide", flushOnPageHide);
+      window.removeEventListener("online", retryPendingHistory);
+      document.removeEventListener("visibilitychange", retryWhenVisible);
       historyRef.current?.flushOnPageHide();
       historyRef.current?.dispose();
       historyRef.current = null;
@@ -812,12 +822,12 @@ export default function GameClient() {
         <nav className="top-actions" aria-label="Game actions">
           <HistorySyncIndicator status={historyStatus} />
           <span className="mode-chip">{game.players.filter((player) => player.kind === "human").length > 1 ? "Local multiplayer" : "Training match"}</span>
-          <Link className="quiet-button history-link-button" href="/history">History</Link>
+          <Link className="quiet-button history-link-button topbar-history" href="/history">History</Link>
           {game.players.length >= 2 && game.players.every((player) => player.kind === "human") && (
-            <button className="quiet-button" onClick={enterTableMode}>iPad mode</button>
+            <button className="quiet-button topbar-ipad" onClick={enterTableMode}>iPad mode</button>
           )}
-          <button className="quiet-button" onClick={() => setRulesOpen(true)}>Rules</button>
-          <button className="dark-button" onClick={() => setNewGameOpen(true)}>New game</button>
+          <button className="quiet-button topbar-rules" onClick={() => setRulesOpen(true)}>Rules</button>
+          <button className="dark-button topbar-new-game" onClick={() => setNewGameOpen(true)}>New game</button>
         </nav>
       </header>
 
