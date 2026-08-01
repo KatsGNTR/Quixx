@@ -71,7 +71,7 @@ not be described as an exact implementation of current TypeScript policies.
 6. Use a best-effort page-exit beacon for the final pending batch.
 
 Recorder generations isolate rapid restarts. The UI observes only a small
-waiting/saving/saved/retrying/unavailable state and never receives database
+waiting/saving/saved/retrying/long-delay state and never receives database
 credentials or technical server errors.
 
 `app/api/games/sync/route.ts` is the browser-facing write endpoint. It:

@@ -177,6 +177,56 @@ test("persistent failures surface an unavailable state while retries continue", 
   recorder.dispose();
 });
 
+test("a delayed recorder retries immediately when connectivity returns", async () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 220 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  const statuses: GameHistorySyncStatus[] = [];
+  let requestCount = 0;
+  let retry: (() => void) | null = null;
+
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    fetcher: async () => {
+      requestCount += 1;
+      return Response.json(
+        { saved: requestCount > 5 },
+        { status: requestCount > 5 ? 200 : 503 },
+      );
+    },
+    scheduleRetry: (callback) => {
+      retry = callback;
+      return 1 as unknown as ReturnType<typeof setTimeout>;
+    },
+    cancelRetry: () => {
+      retry = null;
+    },
+    onStatusChange: (status) => statuses.push(status),
+  });
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: applyCommand(initial, command),
+    },
+  ]);
+
+  for (let expectedRequests = 1; expectedRequests < 5; expectedRequests += 1) {
+    await waitFor(() => requestCount === expectedRequests && retry !== null);
+    const scheduledRetry = retry as () => void;
+    retry = null;
+    scheduledRetry();
+  }
+  await waitFor(() => recorder.getStatus() === "unavailable");
+
+  recorder.retryNow();
+  await waitFor(() => recorder.getStatus() === "saved");
+
+  assert.equal(requestCount, 6);
+  assert.equal(retry, null);
+  assert.deepEqual(statuses.slice(-3), ["unavailable", "retrying", "saved"]);
+});
+
 test("rapid restart keeps game ids and sequences isolated", async () => {
   const payloads: GameSyncPayload[] = [];
   const fetcher = async (_input: RequestInfo | URL, init?: RequestInit) => {

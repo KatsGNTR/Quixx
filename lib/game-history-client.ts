@@ -149,6 +149,16 @@ export class GameHistoryRecorder {
     );
   }
 
+  retryNow(): void {
+    if (this.disposed || this.pending.length === 0) return;
+    if (this.retryTimer) {
+      this.cancelRetry(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.setStatus("retrying");
+    void this.flush();
+  }
+
   dispose(): void {
     this.disposed = true;
     if (this.retryTimer) {

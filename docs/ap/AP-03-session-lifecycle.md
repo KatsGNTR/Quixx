@@ -46,7 +46,8 @@ after reload.
 
 - Expose a small non-blocking state such as saving, saved, or retrying.
 - Do not interrupt gameplay for transient failures.
-- Provide a useful terminal message when persistence remains unavailable.
+- Describe repeated failures as a delayed save while background retries remain
+  active; do not imply that a retryable write has been permanently lost.
 - Keep credentials, tokens, and technical error detail out of UI.
 
 ### Maintenance
@@ -117,16 +118,22 @@ after reload.
   one.
 - Recorder generations isolate rapid restarts and ignore stale status updates.
 - The browser and iPad table surfaces show waiting, saving, saved, retrying,
-  and unavailable states without exposing technical details.
-- Persistent failures remain on bounded retry and become visibly unavailable
-  after five failed attempts.
+  and long-delay states without exposing technical details.
+- Persistent failures remain on bounded retry and become visibly delayed after
+  five failed attempts. Returning online or bringing the page back into view
+  triggers an immediate retry, and a successful response restores `Saved`.
+- The browser action bar has responsive fit rules for the full local-game
+  control set and introduces no horizontal overflow at the verified desktop,
+  tablet, or mobile widths.
 - Migration `0001_sour_silver_centurion.sql` adds lifecycle timestamps, the
   purge index, and a compact maintenance-run record.
 - Unit coverage includes zero-command, first-command, restart, retry,
-  persistent failure, and completion-summary behavior.
+  persistent failure, delayed-save recovery, and completion-summary behavior.
 - The migration and maintenance policy were verified on isolated Neon branch
   `migration-ap03-20260801`; branch-only fixtures confirmed both status
   transitions and purge counts.
+- Production version 18 adds the delayed-save recovery hotfix and responsive
+  action-bar fit rules without a schema change.
 
 ## Dependencies
 
