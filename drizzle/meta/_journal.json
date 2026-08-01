@@ -15,6 +15,13 @@
       "when": 1785600698334,
       "tag": "0001_sour_silver_centurion",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785610438831,
+      "tag": "0002_nasty_lenny_balinger",
+      "breakpoints": true
     }
   ]
 }

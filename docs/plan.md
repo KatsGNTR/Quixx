@@ -22,6 +22,8 @@ The following foundation is complete:
 - production Neon history for human-involved games;
 - deferred first-command persistence, visible sync health, and automated
   session lifecycle maintenance;
+- authenticated completed-game history, deterministic replay, versioned
+  per-game export, and cascading owner deletion;
 - OpenAI Sites production deployment;
 - GitHub source repository;
 - consolidated architecture, database, UI, operations, and planning
@@ -34,11 +36,12 @@ The following foundation is complete:
 | 1 | [AP-01 Desktop browser layout](ap/AP-01-desktop-layout.md) | P0 | Complete | Current UI baseline |
 | 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Complete | Current production release |
 | 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Complete | AP-02 operational baseline |
-| 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Planned | AP-03 lifecycle rules |
+| 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Complete | AP-03 lifecycle rules |
 | 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | Planned | Sufficient completed human games |
 | 6 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
 
-AP-01 through AP-03 are complete. AP-04 is the recommended next package.
+AP-01 through AP-04 are complete. AP-05 is the recommended next package once
+the completed-game sample is large enough for defensible calibration work.
 
 ## Dependency view
 
@@ -239,12 +242,73 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-019 — Resume remains explicit future work
 
 - Date: 2026-08-01
-- Status: Accepted
+- Status: Superseded by D-025
 - Decision: AP-03 persistence remains history-only. Reload never silently
   replaces an active local game with a stored one; explicit resume UX and
   compatibility behavior belong to AP-04.
 - Reason: Silent restoration can conflict with deliberate new-game intent and
   needs the ownership and replay rules of AP-04.
+
+### D-020 — Stable Sites identity owns account history
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Use the trusted `oai-authenticated-user-id` as the durable owner
+  key. Email and display name are metadata only. Older signed-in rows with a
+  trusted matching email are linked once to the stable ID.
+- Reason: Stable server-provided identity prevents caller-selected ownership
+  and preserves access to pre-AP-04 signed-in games.
+
+### D-021 — Local host ownership and anonymous isolation
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: A local table game belongs to the signed-in host present on the
+  first durable write. Anonymous games remain outside account history and are
+  not implicitly claimed by a later sign-in.
+- Reason: One browser cannot establish separate participant accounts, and a
+  silent claim would weaken consent and ownership semantics.
+
+### D-022 — Narrow owner-scoped history access
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: History lists use cursor pagination and compact summary fields.
+  Detail, export, and deletion always include the authenticated owner in the
+  database predicate, are rate-limited, and return the same not-found response
+  for absent and foreign games.
+- Reason: Minimize database egress and prevent cross-account enumeration.
+
+### D-023 — Versioned replay and per-game portability
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Replay version 1 re-applies the canonical commands through the
+  shared engine. A snapshot is usable only after matching the authoritative
+  command-derived state. Per-game export version 1 contains metadata, initial
+  state, and ordered commands, but no account identity, token, or cache state.
+- Reason: Replay remains deterministic and exports remain independently useful
+  without leaking operational or personal metadata.
+
+### D-024 — Complete deletion without a durable deletion audit
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: Owner deletion removes the session and cascading move/snapshot
+  rows. Logs contain only aggregate child counts; no persistent deletion audit
+  retains the game ID, identity, or content.
+- Reason: The database constraints verify completeness while data minimization
+  outweighs a permanent per-game deletion trail at the current product scale.
+
+### D-025 — Resume is separate from replay
+
+- Date: 2026-08-01
+- Status: Accepted
+- Decision: AP-04 exposes completed-game replay only. Explicit resume of
+  unfinished games remains a later, separately specified package; reload still
+  never silently replaces the current game.
+- Reason: Resuming mutable sessions has conflict and intent semantics that are
+  distinct from read-only deterministic replay.
 
 ## Planning rules
 

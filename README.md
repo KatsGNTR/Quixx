@@ -15,9 +15,11 @@ As of 2026-08-01, the application is deployed on OpenAI Sites and production
 game persistence is active on Neon Postgres. Trainer and local multiplayer
 games that contain at least one human are saved incrementally from their first
 accepted command. A compact status shows whether history is waiting, saving,
-saved, or retrying. The production
-path has been smoke-tested for ordered writes, snapshots, completion summaries,
-idempotent retries, and rejection of an invalid game write token.
+saved, or retrying. Signed-in players can open a private, paginated history,
+replay completed games through the deterministic engine, export versioned JSON,
+and permanently delete individual games. The production path has been
+smoke-tested for ordered writes, snapshots, completion summaries, idempotent
+retries, owner isolation, and rejection of an invalid game write token.
 
 GitHub Actions validates every pull request with engine, history, production
 build, rendered HTML, Python simulator, changed-line, and documentation checks.
@@ -55,7 +57,11 @@ management token is included in the browser bundle or repository.
 - Automated abandoned-session and 24-month completed-game retention.
 - Final scores, winners, crosses, penalties, locks, rounds, and assessment
   counts.
-- Optional owner attribution from trusted Sites identity headers.
+- Stable owner attribution from trusted Sites identity headers.
+- Private, cursor-paginated completed-game history with detail-on-demand.
+- Deterministic replay, per-game JSON export, and owner-scoped deletion.
+- Local table games belong to the signed-in host; anonymous games remain
+  outside account history.
 
 High-volume simulations and bot-only research tournaments are deliberately not
 written to the production history database.
@@ -66,8 +72,9 @@ written to the production history database.
 | --- | --- |
 | Browser UI | `app/game-client.tsx`, `app/globals.css` |
 | Rules and bots | `lib/qwixx.ts` |
-| History client and validation | `lib/game-history-client.ts`, `lib/game-history.ts` |
-| History API | `app/api/games/sync/route.ts` |
+| History client and validation | `lib/game-history-client.ts`, `lib/game-history.ts`, `lib/game-replay.ts` |
+| History UI | `app/history/` |
+| History APIs | `app/api/games/sync/route.ts`, `app/api/history/` |
 | Neon/Drizzle | `db/`, `drizzle/`, `drizzle.config.ts` |
 | Python simulator | `python/src/qwixx_sim/` |
 | Benchmarks | `scripts/benchmark-*.ts` |
@@ -131,8 +138,8 @@ npm run benchmark:constellations -- --games=2000 --seed=12587351
 
 ## Known product gaps
 
-- There is no user-facing history or replay page yet.
 - A persisted game is not resumed from the database after a reload.
+- Account-level bulk export is not implemented; export is currently per game.
 - The strength value is a training signal, not a population-calibrated Elo.
 - Online rooms are not implemented.
 

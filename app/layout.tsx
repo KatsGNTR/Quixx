@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Starter Project",
-  description: "A clean starting point for building your site.",
+  title: "Qwixx Strength Lab",
+  description: "Play Qwixx, review deterministic replays, and improve your game.",
   other: {
     "codex-preview": "development",
   },

@@ -8,8 +8,8 @@ player's records to another.
 
 ## Status
 
-Planned. This work starts after the session lifecycle and retention rules in
-[AP-03](AP-03-session-lifecycle.md) are settled.
+Complete as of 2026-08-01. The production release is Sites version 17 with
+Drizzle migration `0002_nasty_lenny_balinger.sql`.
 
 ## Context
 
@@ -140,3 +140,40 @@ rather than follow-up work.
 - [AP-03: Session Lifecycle and Retention](AP-03-session-lifecycle.md)
 - Stable command and snapshot versioning in the shared engine.
 - Trusted Sites identity available to server handlers.
+
+## Delivered implementation
+
+- `/history` provides loading, empty, error, cursor pagination, replay,
+  versioned JSON export, and permanent deletion states.
+- `/api/history` selects only compact completed-game summary fields and derives
+  ownership from the stable Sites user ID.
+- `/api/history/:gameId` and `/api/history/:gameId/export` use the same
+  owner-scoped lookup and indistinguishable not-found behavior.
+- `lib/game-replay.ts` validates the full command stream and final state before
+  using only matching snapshots as accelerators.
+- `qwixx_game_sessions.owner_user_id` and the
+  `(owner_user_id, completed_at, id)` index support stable cursor access.
+- `qwixx_history_rate_limits` enforces bounded per-owner route windows without
+  storing request bodies, commands, state, emails, or game IDs.
+- Session deletion relies on verified `ON DELETE CASCADE` foreign keys. No
+  durable deletion audit is retained; logs contain aggregate child counts only.
+- Automated tests cover identity parsing, owner scoping, pagination, replay
+  determinism and corruption, versioned export, and cascading deletion counts.
+
+Account-level bulk export was judged unnecessary for acceptance because the
+required per-game export is portable and bounded. Resume of unfinished games
+remains separate future work.
+
+## Completion verification
+
+- 33 TypeScript engine, recorder, identity, owner, pagination, replay, export,
+  and deletion tests passed.
+- The production vinext worker build and three rendered-HTML tests passed.
+- Migration `0002_nasty_lenny_balinger.sql` was applied to temporary Neon child
+  branch `br-winter-field-asxt98ve`, inherited from production.
+- The schema diff contained only the owner column, composite history index,
+  rate-limit table, and its primary key.
+- Synthetic branch data verified two-owner isolation, cursor progression,
+  rate-limit increments, foreign-delete denial, and cascading deletion to zero
+  session, move, and snapshot rows.
+- The temporary branch was deleted after verification.
