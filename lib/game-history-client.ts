@@ -5,6 +5,30 @@ import type { AppliedGameCommand, GameState } from "./qwixx";
 
 const SYNC_ENDPOINT = "/api/games/sync";
 const MAX_BATCH_SIZE = 64;
+const UNAVAILABLE_AFTER_ATTEMPTS = 5;
+
+export type GameHistorySyncStatus =
+  | "waiting"
+  | "saving"
+  | "saved"
+  | "retrying"
+  | "unavailable";
+
+type HistoryFetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+type RetryTimer = ReturnType<typeof setTimeout>;
+
+export interface GameHistoryRecorderOptions {
+  onStatusChange?: (status: GameHistorySyncStatus) => void;
+  fetcher?: HistoryFetch;
+  sendBeacon?: (url: string, data: Blob) => boolean;
+  scheduleRetry?: (callback: () => void, delay: number) => RetryTimer;
+  cancelRetry?: (timer: RetryTimer) => void;
+  now?: () => Date;
+}
 
 type PendingMove = GameSyncMove & {
   resultingState: GameState;
@@ -54,20 +78,40 @@ export class GameHistoryRecorder {
   private readonly startedAt = new Date().toISOString();
   private readonly initialState: GameState;
   private readonly mode: GameMode;
+  private readonly onStatusChange?: (status: GameHistorySyncStatus) => void;
+  private readonly fetcher: HistoryFetch;
+  private readonly sendBeacon: (url: string, data: Blob) => boolean;
+  private readonly scheduleRetry: (callback: () => void, delay: number) => RetryTimer;
+  private readonly cancelRetry: (timer: RetryTimer) => void;
+  private readonly now: () => Date;
   private pending: PendingMove[] = [];
   private nextSequence = 1;
-  private initialSynced = false;
   private inFlight = false;
   private retryAttempt = 0;
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryTimer: RetryTimer | null = null;
+  private status: GameHistorySyncStatus = "waiting";
+  private disposed = false;
 
-  constructor(initialState: GameState, mode: GameMode) {
+  constructor(
+    initialState: GameState,
+    mode: GameMode,
+    options: GameHistoryRecorderOptions = {},
+  ) {
     this.initialState = initialState;
     this.mode = mode;
-    queueMicrotask(() => void this.flush());
+    this.onStatusChange = options.onStatusChange;
+    this.fetcher = options.fetcher ?? fetch;
+    this.sendBeacon =
+      options.sendBeacon ??
+      ((url, data) => navigator.sendBeacon(url, data));
+    this.scheduleRetry = options.scheduleRetry ?? setTimeout;
+    this.cancelRetry = options.cancelRetry ?? clearTimeout;
+    this.now = options.now ?? (() => new Date());
   }
 
   record(steps: AppliedGameCommand[]): void {
+    if (this.disposed) return;
+    let recorded = false;
     for (const step of steps) {
       const actor = step.state.players.find(
         (player) => player.id === step.command.playerId,
@@ -81,26 +125,40 @@ export class GameHistoryRecorder {
         actorKind: actor.kind,
         phase: step.beforePhase,
         roundNumber: step.beforeRound,
-        clientCreatedAt: new Date().toISOString(),
+        clientCreatedAt: this.now().toISOString(),
         snapshotState:
           sequence % 16 === 0 || step.state.phase === "gameover"
             ? step.state
             : undefined,
         resultingState: step.state,
       });
+      recorded = true;
     }
+    if (recorded) this.setStatus("saving");
     void this.flush();
   }
 
   flushOnPageHide(): void {
-    if (this.initialSynced && this.pending.length === 0) return;
+    if (this.disposed || this.pending.length === 0) return;
     const batch = this.pending.slice(0, MAX_BATCH_SIZE);
     const payload = this.payloadFor(batch);
     const body = JSON.stringify(payload);
-    navigator.sendBeacon(
+    this.sendBeacon(
       SYNC_ENDPOINT,
       new Blob([body], { type: "application/json" }),
     );
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.retryTimer) {
+      this.cancelRetry(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  getStatus(): GameHistorySyncStatus {
+    return this.status;
   }
 
   private payloadFor(batch: PendingMove[]): GameSyncPayload {
@@ -118,16 +176,16 @@ export class GameHistoryRecorder {
   }
 
   private async flush(): Promise<void> {
-    if (this.inFlight || (this.initialSynced && this.pending.length === 0)) return;
+    if (this.disposed || this.inFlight || this.pending.length === 0) return;
     if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
+      this.cancelRetry(this.retryTimer);
       this.retryTimer = null;
     }
 
     this.inFlight = true;
     const batch = this.pending.slice(0, MAX_BATCH_SIZE);
     try {
-      const response = await fetch(SYNC_ENDPOINT, {
+      const response = await this.fetcher(SYNC_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(this.payloadFor(batch)),
@@ -136,22 +194,38 @@ export class GameHistoryRecorder {
       });
       if (!response.ok) throw new Error(`Game history sync returned ${response.status}`);
 
-      this.initialSynced = true;
       this.pending.splice(0, batch.length);
       this.retryAttempt = 0;
+      this.setStatus(this.pending.length > 0 ? "saving" : "saved");
     } catch {
       this.retryAttempt += 1;
-      const delay = Math.min(30_000, 1_000 * 2 ** Math.min(5, this.retryAttempt - 1));
-      this.retryTimer = setTimeout(() => {
-        this.retryTimer = null;
-        void this.flush();
-      }, delay);
+      this.setStatus(
+        this.retryAttempt >= UNAVAILABLE_AFTER_ATTEMPTS
+          ? "unavailable"
+          : "retrying",
+      );
+      if (!this.disposed) {
+        const delay = Math.min(
+          30_000,
+          1_000 * 2 ** Math.min(5, this.retryAttempt - 1),
+        );
+        this.retryTimer = this.scheduleRetry(() => {
+          this.retryTimer = null;
+          void this.flush();
+        }, delay);
+      }
     } finally {
       this.inFlight = false;
     }
 
-    if (this.initialSynced && this.pending.length > 0 && !this.retryTimer) {
+    if (!this.disposed && this.pending.length > 0 && !this.retryTimer) {
       queueMicrotask(() => void this.flush());
     }
+  }
+
+  private setStatus(status: GameHistorySyncStatus): void {
+    if (this.disposed || this.status === status) return;
+    this.status = status;
+    this.onStatusChange?.(status);
   }
 }

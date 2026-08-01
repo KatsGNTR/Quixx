@@ -19,7 +19,10 @@ import {
   ROW_VALUES,
   strengthEstimate,
 } from "@/lib/qwixx";
-import { GameHistoryRecorder } from "@/lib/game-history-client";
+import {
+  GameHistoryRecorder,
+  type GameHistorySyncStatus,
+} from "@/lib/game-history-client";
 
 const COLOR_LABELS: Record<Color, string> = {
   red: "Red",
@@ -41,6 +44,43 @@ type AccentStyle = CSSProperties & { "--player-accent": string };
 type DiceEmphasis = "current" | "next" | "muted" | "normal";
 type TableSeat = "bottom" | "top";
 type TableDirection = "top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right";
+
+const HISTORY_STATUS_COPY: Record<
+  GameHistorySyncStatus,
+  { label: string; compactLabel: string }
+> = {
+  waiting: {
+    label: "History starts after the first move",
+    compactLabel: "Not saved yet",
+  },
+  saving: { label: "Saving game", compactLabel: "Saving" },
+  saved: { label: "Game saved", compactLabel: "Saved" },
+  retrying: { label: "Retrying save", compactLabel: "Retrying" },
+  unavailable: {
+    label: "Save unavailable — still retrying",
+    compactLabel: "Save unavailable",
+  },
+};
+
+function HistorySyncIndicator({
+  status,
+  compact = false,
+}: {
+  status: GameHistorySyncStatus;
+  compact?: boolean;
+}) {
+  const copy = HISTORY_STATUS_COPY[status];
+  return (
+    <span
+      className={`history-sync-status status-${status} ${compact ? "compact" : ""}`}
+      role="status"
+      aria-live="polite"
+    >
+      <i aria-hidden="true" />
+      <span>{compact ? copy.compactLabel : copy.label}</span>
+    </span>
+  );
+}
 
 const TABLE_SEATS: Record<2 | 3 | 4, TableSeat[]> = {
   2: ["top", "bottom"],
@@ -443,6 +483,7 @@ function IpadScoreSheet({
 
 function IpadDiceHub({
   game,
+  historyStatus,
   activeDirection,
   rollReady,
   isRolling,
@@ -451,6 +492,7 @@ function IpadDiceHub({
   onNewGame,
 }: {
   game: GameState;
+  historyStatus: GameHistorySyncStatus;
   activeDirection: TableDirection;
   rollReady: boolean;
   isRolling: boolean;
@@ -482,7 +524,10 @@ function IpadDiceHub({
       aria-label="Shared dice"
     >
       <div className="ipad-hub-meta">
-        <div className="ipad-hub-brand"><b>Q</b><span>Round {game.round}</span></div>
+        <div className="ipad-hub-brand">
+          <b>Q</b><span>Round {game.round}</span>
+          <HistorySyncIndicator status={historyStatus} compact />
+        </div>
         <span className="ipad-hub-phase">
           {game.phase === "roll" ? "Roll" : game.phase === "white" ? `White action · ${openWhiteActions} open` : game.phase === "color" ? "Color action" : "Final"}
         </span>
@@ -522,6 +567,7 @@ function IpadDiceHub({
 
 function IpadTable({
   game,
+  historyStatus,
   rollReady,
   isRolling,
   onRoll,
@@ -530,6 +576,7 @@ function IpadTable({
   onNewGame,
 }: {
   game: GameState;
+  historyStatus: GameHistorySyncStatus;
   rollReady: boolean;
   isRolling: boolean;
   onRoll: () => void;
@@ -549,7 +596,7 @@ function IpadTable({
             <IpadScoreSheet key={game.players[index].id} game={game} playerIndex={index} seat={seats[index]} onSubmit={onSubmit} />
           ))}
         </div>
-        <IpadDiceHub game={game} activeDirection={activeDirection} rollReady={rollReady} isRolling={isRolling} onRoll={onRoll} onExit={onExit} onNewGame={onNewGame} />
+        <IpadDiceHub game={game} historyStatus={historyStatus} activeDirection={activeDirection} rollReady={rollReady} isRolling={isRolling} onRoll={onRoll} onExit={onExit} onNewGame={onNewGame} />
         {game.phase === "roll" && !rollReady && !isRolling && (
           <div
             className={`active-player-transition direction-${activeDirection}`}
@@ -574,6 +621,9 @@ export default function GameClient() {
   const [game, setGame] = useState(() => advanceBots(createGame({ seed: 0x51a7c0de })));
   const gameRef = useRef(game);
   const historyRef = useRef<GameHistoryRecorder | null>(null);
+  const historyGenerationRef = useRef(0);
+  const [historyStatus, setHistoryStatus] =
+    useState<GameHistorySyncStatus>("waiting");
   const [newGameOpen, setNewGameOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [tableMode, setTableMode] = useState(false);
@@ -589,11 +639,32 @@ export default function GameClient() {
   const rollKey = game.phase === "roll" ? `${game.rngSeed}-${game.round}-${game.activeIndex}` : null;
   const rollReady = rollKey !== null && readyRollKey === rollKey;
 
+  function replaceHistoryRecorder(initialState: GameState, mode: "trainer" | "local") {
+    historyRef.current?.flushOnPageHide();
+    historyRef.current?.dispose();
+
+    const generation = historyGenerationRef.current + 1;
+    historyGenerationRef.current = generation;
+    setHistoryStatus("waiting");
+    historyRef.current = new GameHistoryRecorder(initialState, mode, {
+      onStatusChange: (status) => {
+        if (historyGenerationRef.current === generation) {
+          setHistoryStatus(status);
+        }
+      },
+    });
+  }
+
   useEffect(() => {
-    historyRef.current ??= new GameHistoryRecorder(gameRef.current, "trainer");
+    replaceHistoryRecorder(gameRef.current, "trainer");
     const flushOnPageHide = () => historyRef.current?.flushOnPageHide();
     window.addEventListener("pagehide", flushOnPageHide);
-    return () => window.removeEventListener("pagehide", flushOnPageHide);
+    return () => {
+      window.removeEventListener("pagehide", flushOnPageHide);
+      historyRef.current?.flushOnPageHide();
+      historyRef.current?.dispose();
+      historyRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -689,7 +760,7 @@ export default function GameClient() {
   function startGame(humanCount: number, botCount: number, difficulty: Difficulty, humanNames: string[], startInTableMode: boolean) {
     const next = advanceBots(createGame({ humanCount, botCount, difficulty, humanNames }));
     gameRef.current = next;
-    historyRef.current = new GameHistoryRecorder(next, botCount > 0 ? "trainer" : "local");
+    replaceHistoryRecorder(next, botCount > 0 ? "trainer" : "local");
     setGame(next);
     setIsRolling(false);
     setReadyRollKey(null);
@@ -715,6 +786,7 @@ export default function GameClient() {
       <>
         <IpadTable
           game={game}
+          historyStatus={historyStatus}
           rollReady={rollReady}
           isRolling={isRolling}
           onRoll={rollDiceManually}
@@ -737,6 +809,7 @@ export default function GameClient() {
           <div><h1>Qwixx Strength Lab</h1><p>Play · measure · improve</p></div>
         </div>
         <nav className="top-actions" aria-label="Game actions">
+          <HistorySyncIndicator status={historyStatus} />
           <span className="mode-chip">{game.players.filter((player) => player.kind === "human").length > 1 ? "Local multiplayer" : "Training match"}</span>
           {game.players.length >= 2 && game.players.every((player) => player.kind === "human") && (
             <button className="quiet-button" onClick={enterTableMode}>iPad mode</button>

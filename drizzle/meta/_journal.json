@@ -8,6 +8,13 @@
       "when": 1785588476438,
       "tag": "0000_smooth_sheva_callister",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785600698334,
+      "tag": "0001_sour_silver_centurion",
+      "breakpoints": true
     }
   ]
 }

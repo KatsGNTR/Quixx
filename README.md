@@ -13,7 +13,9 @@ Python simulator.
 
 As of 2026-08-01, the application is deployed on OpenAI Sites and production
 game persistence is active on Neon Postgres. Trainer and local multiplayer
-games that contain at least one human are saved incrementally. The production
+games that contain at least one human are saved incrementally from their first
+accepted command. A compact status shows whether history is waiting, saving,
+saved, or retrying. The production
 path has been smoke-tested for ordered writes, snapshots, completion summaries,
 idempotent retries, and rejection of an invalid game write token.
 
@@ -49,6 +51,8 @@ management token is included in the browser bundle or repository.
 - Initial and latest complete game state.
 - Ordered human and bot commands.
 - A snapshot at sequence zero, every 16 commands, and game completion.
+- No database row until the first accepted command.
+- Automated abandoned-session and 24-month completed-game retention.
 - Final scores, winners, crosses, penalties, locks, rounds, and assessment
   counts.
 - Optional owner attribution from trusted Sites identity headers.
@@ -129,8 +133,6 @@ npm run benchmark:constellations -- --games=2000 --seed=12587351
 
 - There is no user-facing history or replay page yet.
 - A persisted game is not resumed from the database after a reload.
-- Opening or restarting the browser game can create an empty in-progress
-  session; lifecycle cleanup is planned.
 - The strength value is a training signal, not a population-calibrated Elo.
 - Online rooms are not implemented.
 

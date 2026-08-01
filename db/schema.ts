@@ -41,6 +41,14 @@ export const gameSessions = pgTable(
       withTimezone: true,
       mode: "string",
     }),
+    abandonedAt: timestamp("abandoned_at", {
+      withTimezone: true,
+      mode: "string",
+    }),
+    purgeAfter: timestamp("purge_after", {
+      withTimezone: true,
+      mode: "string",
+    }),
   },
   (table) => [
     index("qwixx_game_sessions_owner_started_idx").on(
@@ -55,8 +63,25 @@ export const gameSessions = pgTable(
       table.status,
       table.updatedAt,
     ),
+    index("qwixx_game_sessions_purge_after_idx").on(table.purgeAfter),
   ],
 );
+
+export const historyMaintenance = pgTable("qwixx_history_maintenance", {
+  task: text("task").primaryKey(),
+  lastStartedAt: timestamp("last_started_at", {
+    withTimezone: true,
+    mode: "string",
+  })
+    .notNull()
+    .defaultNow(),
+  lastCompletedAt: timestamp("last_completed_at", {
+    withTimezone: true,
+    mode: "string",
+  }),
+  lastAbandonedCount: integer("last_abandoned_count").notNull().default(0),
+  lastDeletedCount: integer("last_deleted_count").notNull().default(0),
+});
 
 export const gameMoves = pgTable(
   "qwixx_game_moves",

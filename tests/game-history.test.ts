@@ -4,13 +4,26 @@ import test from "node:test";
 import {
   buildGameSummary,
   parseGameSyncPayload,
+  type GameSyncPayload,
 } from "../lib/game-history.ts";
+import {
+  GameHistoryRecorder,
+  type GameHistorySyncStatus,
+} from "../lib/game-history-client.ts";
 import { applyCommand, createGame } from "../lib/qwixx.ts";
 
 const gameId = "d58e59e2-7236-4c64-9c9d-9cc9d608f4ad";
 const writeToken = "0123456789abcdefghijklmnopqrstuvwxyz_ABCDxyz";
 
-test("trainer sync payloads preserve their complete initial state", () => {
+async function waitFor(predicate: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (predicate()) return;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  assert.fail("Timed out waiting for asynchronous history work.");
+}
+
+test("initial-only sync payloads are rejected", () => {
   const game = createGame({ humanCount: 1, botCount: 2, seed: 211 });
   const payload = parseGameSyncPayload({
     gameId,
@@ -23,8 +36,184 @@ test("trainer sync payloads preserve their complete initial state", () => {
     moves: [],
   });
 
-  assert.ok(payload);
-  assert.equal(payload.initialState.players.length, 3);
+  assert.equal(payload, null);
+});
+
+test("recorder waits for the first command and preserves the initial state", async () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 213 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  const latest = applyCommand(initial, command);
+  const requests: GameSyncPayload[] = [];
+  const statuses: GameHistorySyncStatus[] = [];
+
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    fetcher: async (_input, init) => {
+      requests.push(JSON.parse(String(init?.body)) as GameSyncPayload);
+      return Response.json({ saved: true });
+    },
+    onStatusChange: (status) => statuses.push(status),
+  });
+
+  await Promise.resolve();
+  assert.equal(requests.length, 0);
+  assert.equal(recorder.getStatus(), "waiting");
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: latest,
+    },
+  ]);
+  await waitFor(() => statuses.at(-1) === "saved");
+
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0].initialState, initial);
+  assert.equal(requests[0].latestSequence, 1);
+  assert.deepEqual(requests[0].moves.map((move) => move.sequence), [1]);
+  assert.deepEqual(statuses, ["saving", "saved"]);
+});
+
+test("page exit does not create an empty session", () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 215 });
+  let beaconCount = 0;
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    sendBeacon: () => {
+      beaconCount += 1;
+      return true;
+    },
+  });
+
+  recorder.flushOnPageHide();
+  assert.equal(beaconCount, 0);
+});
+
+test("transient failures retry the identical ordered batch", async () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 217 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  const latest = applyCommand(initial, command);
+  const bodies: string[] = [];
+  const statuses: GameHistorySyncStatus[] = [];
+  let requestCount = 0;
+  let retry: (() => void) | null = null;
+
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    fetcher: async (_input, init) => {
+      requestCount += 1;
+      bodies.push(String(init?.body));
+      return Response.json(
+        { saved: requestCount > 1 },
+        { status: requestCount > 1 ? 200 : 503 },
+      );
+    },
+    scheduleRetry: (callback) => {
+      retry = callback;
+      return 1 as unknown as ReturnType<typeof setTimeout>;
+    },
+    cancelRetry: () => undefined,
+    onStatusChange: (status) => statuses.push(status),
+  });
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: latest,
+    },
+  ]);
+  await waitFor(() => statuses.includes("retrying"));
+  assert.ok(retry);
+  const retryNow = retry as () => void;
+  retryNow();
+  await waitFor(() => statuses.at(-1) === "saved");
+
+  assert.equal(requestCount, 2);
+  assert.equal(bodies[0], bodies[1]);
+  assert.deepEqual(statuses, ["saving", "retrying", "saved"]);
+});
+
+test("persistent failures surface an unavailable state while retries continue", async () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 218 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  const statuses: GameHistorySyncStatus[] = [];
+  let requestCount = 0;
+  let retry: (() => void) | null = null;
+
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    fetcher: async () => {
+      requestCount += 1;
+      return Response.json({ saved: false }, { status: 503 });
+    },
+    scheduleRetry: (callback) => {
+      retry = callback;
+      return 1 as unknown as ReturnType<typeof setTimeout>;
+    },
+    cancelRetry: () => undefined,
+    onStatusChange: (status) => statuses.push(status),
+  });
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: applyCommand(initial, command),
+    },
+  ]);
+
+  for (let expectedRequests = 1; expectedRequests < 5; expectedRequests += 1) {
+    await waitFor(() => requestCount === expectedRequests && retry !== null);
+    const retryNow = retry as () => void;
+    retry = null;
+    retryNow();
+  }
+  await waitFor(() => recorder.getStatus() === "unavailable");
+
+  assert.equal(requestCount, 5);
+  assert.equal(statuses.at(-1), "unavailable");
+  assert.ok(retry, "an unavailable recorder keeps a bounded retry scheduled");
+  recorder.dispose();
+});
+
+test("rapid restart keeps game ids and sequences isolated", async () => {
+  const payloads: GameSyncPayload[] = [];
+  const fetcher = async (_input: RequestInfo | URL, init?: RequestInit) => {
+    payloads.push(JSON.parse(String(init?.body)) as GameSyncPayload);
+    return Response.json({ saved: true });
+  };
+
+  const first = createGame({ humanCount: 2, botCount: 0, seed: 219 });
+  const firstCommand = { type: "roll" as const, playerId: "human-1" };
+  const firstRecorder = new GameHistoryRecorder(first, "local", { fetcher });
+  firstRecorder.record([
+    {
+      command: firstCommand,
+      beforePhase: first.phase,
+      beforeRound: first.round,
+      state: applyCommand(first, firstCommand),
+    },
+  ]);
+  await waitFor(() => payloads.length === 1);
+  firstRecorder.dispose();
+
+  const second = createGame({ humanCount: 1, botCount: 2, seed: 221 });
+  const secondCommand = { type: "roll" as const, playerId: "human-1" };
+  const secondRecorder = new GameHistoryRecorder(second, "trainer", { fetcher });
+  secondRecorder.record([
+    {
+      command: secondCommand,
+      beforePhase: second.phase,
+      beforeRound: second.round,
+      state: applyCommand(second, secondCommand),
+    },
+  ]);
+  await waitFor(() => payloads.length === 2);
+
+  assert.notEqual(payloads[0].gameId, payloads[1].gameId);
+  assert.deepEqual(payloads.map((payload) => payload.latestSequence), [1, 1]);
+  assert.deepEqual(payloads.map((payload) => payload.mode), ["local", "trainer"]);
 });
 
 test("local multiplayer moves validate with sequence and actor metadata", () => {

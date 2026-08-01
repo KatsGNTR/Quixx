@@ -11,7 +11,7 @@ Last verified: 2026-08-01.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 15 (`prod-sites-v15`) |
+| Saved Sites release | Version 16 (`prod-sites-v16`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -19,8 +19,8 @@ Last verified: 2026-08-01.
 | Database name | `neondb` |
 | Region | AWS `eu-central-1` |
 
-The production history schema is live and compatible with the deployed
-application.
+The production history schema includes migrations `0000` and `0001` and is
+compatible with the deployed application.
 
 ## Secrets
 
@@ -189,8 +189,37 @@ limit 100;
 These queries deliberately omit `initial_state`, `latest_state`, snapshot
 `state`, commands, identity fields, and token hashes. The 2026-08-01 baseline
 found no missing final statistics and no move-sequence gaps. It found 4 stale
-in-progress sessions and 3 zero-move sessions; AP-03 owns their lifecycle and
-cleanup behavior.
+in-progress sessions and 3 zero-move sessions; AP-03 now handles them through
+the lifecycle policy below.
+
+### Session lifecycle maintenance
+
+Maintenance runs opportunistically after a successful history sync and claims
+at most one run per six-hour window.
+
+| Session | Abandon threshold | Delete threshold |
+| --- | --- | --- |
+| Legacy zero-move | 24 hours inactive | Seven days after abandonment |
+| Played unfinished | Seven days inactive | 30 days after abandonment |
+| Completed | Not applicable | 24 months after completion |
+
+Inspect only compact maintenance results:
+
+```sql
+select task, last_started_at, last_completed_at,
+       last_abandoned_count, last_deleted_count
+from qwixx_history_maintenance
+where task = 'session_lifecycle';
+
+select status, count(*)
+from qwixx_game_sessions
+group by status
+order by status;
+```
+
+The API logs successful counts and failure class names. It never logs raw
+state, commands, identity, credentials, or write tokens. A maintenance failure
+does not turn an already successful game save into a user-visible failure.
 
 The Sites worker-log review covered 19 recent events and found no database URL,
 Neon key, write-token, or state-payload pattern. Review Neon compute, storage,
@@ -204,9 +233,9 @@ traffic change.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 14 is the immediate rollback candidate for version 15. Its saved
-record was checked on 2026-08-01 and retains a source commit plus a 42-file tar
-archive. Rollback validation does not mutate production: confirm the version
+Sites version 15 is the immediate rollback candidate for version 16. Its saved
+record retains a source commit plus a deployment archive. Rollback validation
+does not mutate production: confirm the version
 record and archive, compare its migration requirements, then deploy that saved
 version only when an incident decision calls for rollback.
 
@@ -226,11 +255,9 @@ Release provenance is recorded in [`RELEASES.md`](RELEASES.md).
 
 - Neon provider-level branch protection is unavailable on the current Free
   plan; production remains unprotected until an upgrade.
-- No automated stale-session maintenance job exists.
-- No user-facing sync health indicator exists.
 - Historical point-in-time recovery has not been rehearsed beyond the current
   six-hour plan window.
-- Retention and deletion policy is not yet implemented.
+- Account-level export, deletion, and explicit resume remain AP-04 work.
 
 ## Incident checklist
 
