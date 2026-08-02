@@ -36,10 +36,13 @@ management token is included in the browser bundle or repository.
 
 - One human versus one, two, or three configurable bots.
 - Standard Qwixx scoring, penalties, row locking, and end-game behavior.
-- Legal-move guidance and the explicitly provisional `training-signal-v1`.
+- Legal-move guidance and the explicitly provisional `training-signal-v2`, an
+  uncapped current-score ratio against the table's Race-to-Lock bots.
+- Versioned deterministic replay: new games use state version 2 while stored
+  version-1 games retain their original heuristic move-review behavior.
 - Bot policies `heuristic-v1`, `heuristic-v2`, and `race-to-lock`.
-- `race-to-lock` is the trainer default; `heuristic-v2` is the current
-  move-quality reference.
+- `race-to-lock` is the trainer default and live move-review reference;
+  `heuristic-v2` remains a reproducible benchmark policy.
 
 ### Local table
 
@@ -145,7 +148,8 @@ npm run benchmark:constellations -- --games=2000 --seed=12587351
 
 - A persisted game is not resumed from the database after a reload.
 - Account-level bulk export is not implemented; export is currently per game.
-- The strength value is a training signal, not a population-calibrated Elo.
+- The strength value is a live Race-bot score ratio, not a
+  population-calibrated Elo.
 - AP-05 calibration is implemented as a reproducible candidate pipeline but is
   publication-gated until the declared completed-game and account thresholds
   are met.

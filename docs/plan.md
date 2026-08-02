@@ -111,7 +111,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-005 — Bot and assessment policy roles
 
 - Date: 2026-08-01
-- Status: Accepted
+- Status: Superseded by D-031
 - Decision: `race-to-lock` is the trainer default. `heuristic-v2` remains the
   decision-quality reference until reproducible evidence justifies a change.
 - Reason: Existing seat-balanced results support the trainer default, while
@@ -172,11 +172,11 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-012 — Strength is provisional
 
 - Date: 2026-08-01
-- Status: Accepted
+- Status: Accepted; implementation updated by D-031
 - Decision: Do not describe the current strength value as population-calibrated
   Elo or a stable percentile.
-- Reason: It is currently based on expert-policy decision loss and limited
-  outcome context, not a fitted human population.
+- Reason: Neither the historical expert-policy decision loss nor the current
+  Race score ratio is fitted to a human population.
 
 ### D-013 — Documentation structure
 
@@ -286,10 +286,11 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 
 - Date: 2026-08-01
 - Status: Accepted
-- Decision: Replay version 1 re-applies the canonical commands through the
-  shared engine. A snapshot is usable only after matching the authoritative
-  command-derived state. Per-game export version 1 contains metadata, initial
-  state, and ordered commands, but no account identity, token, or cache state.
+- Decision: Replay supports game-state versions 1 and 2 and re-applies their
+  canonical commands through the shared engine with version-specific semantics.
+  A snapshot is usable only after matching the authoritative command-derived
+  state. Per-game export version 1 contains metadata, initial state, and ordered
+  commands, but no account identity, token, or cache state.
 - Reason: Replay remains deterministic and exports remain independently useful
   without leaking operational or personal metadata.
 
@@ -337,7 +338,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-028 — Human calibration fails closed behind an evidence gate
 
 - Date: 2026-08-02
-- Status: Accepted
+- Status: Partially superseded by D-031; candidate gates remain accepted
 - Decision: Keep `training-signal-v1` provisional. Fit
   `human-strength-v1-candidate` only with at least 300 eligible completed
   trainer games, 30 account groups, 60 held-out games, and 30 games in every
@@ -374,6 +375,22 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   complete background draining alone could not repair the failing ordinary
   request channel. The dual path keeps truthful UI acknowledgement while using
   the independently observed working beacon channel as a data-safety layer.
+
+### D-031 — Live strength is an uncapped Race-bot score ratio
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: `training-signal-v2` divides the viewed human's current score by
+  the mean current score of the Race-to-Lock bots in the same trainer game.
+  The percentage is not capped at 100%, both point values are shown, and no
+  ratio is emitted without a positive Race denominator. Human move review also
+  uses Race-to-Lock. New assessment entries record the reference strategy and
+  signal version in new game-state version-2 games; version-1 replay preserves
+  the original heuristic reference and exact unversioned entry shape.
+- Reason: A direct score comparison is easier to understand than a bounded
+  average decision-quality percentage and lets a player visibly outperform the
+  reference. Explicit versioning prevents the new Race reference from being
+  silently mixed into the historical heuristic-v2 calibration candidate.
 
 ## Planning rules
 

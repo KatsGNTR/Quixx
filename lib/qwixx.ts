@@ -52,6 +52,8 @@ export interface AssessmentEntry {
   best: string;
   quality: number;
   loss: number;
+  referenceStrategy?: BotStrategy;
+  signalVersion?: "training-signal-v1" | "training-signal-v2";
 }
 
 export interface GameEvent {
@@ -60,7 +62,7 @@ export interface GameEvent {
 }
 
 export interface GameState {
-  version: 1;
+  version: 1 | 2;
   players: PlayerState[];
   activeIndex: number;
   round: number;
@@ -670,6 +672,12 @@ function assessCommand(
       best: best.label,
       quality,
       loss,
+      ...(state.version === 2
+        ? {
+            referenceStrategy: "race-to-lock" as const,
+            signalVersion: "training-signal-v2" as const,
+          }
+        : {}),
     },
   ];
 }
@@ -735,7 +743,11 @@ export function applyCommand(state: GameState, command: GameCommand): GameState 
   );
   if (!legal) return state;
 
-  assessCommand(next, player, command, options);
+  const assessmentOptions =
+    player.kind === "human" && next.version === 2
+      ? strategyOptions(next, player.id, "race-to-lock")
+      : options;
+  assessCommand(next, player, command, assessmentOptions);
   if (command.type === "mark") {
     const index = indexFor(command.color, command.value);
     const row = player.rows[command.color];
@@ -872,7 +884,7 @@ export function createGame(config: GameConfig = {}): GameState {
   const initialSeed = (config.seed ?? Date.now()) >>> 0 || 1;
   const assessments = Object.fromEntries(players.map((player) => [player.id, []]));
   return {
-    version: 1,
+    version: 2,
     players,
     activeIndex: 0,
     round: 1,
@@ -891,8 +903,11 @@ export function createGame(config: GameConfig = {}): GameState {
 }
 
 export function strengthEstimate(state: GameState, playerId: string): {
-  version: "training-signal-v1";
-  rating: number;
+  version: "training-signal-v2";
+  playerScore: number;
+  referenceScore: number | null;
+  referencePlayers: number;
+  scoreRatio: number | null;
   quality: number;
   confidence: number;
   decisions: number;
@@ -903,16 +918,25 @@ export function strengthEstimate(state: GameState, playerId: string): {
     ? entries.reduce((sum, entry) => sum + entry.quality, 0) / entries.length
     : 0.5;
   const player = state.players.find((candidate) => candidate.id === playerId);
-  const opponents = state.players.filter((candidate) => candidate.id !== playerId);
-  const scoreDelta =
-    player && opponents.length
-      ? playerScore(player) -
-        opponents.reduce((sum, opponent) => sum + playerScore(opponent), 0) /
-          opponents.length
-      : 0;
+  const currentPlayerScore = player ? playerScore(player) : 0;
+  const raceBots = state.players.filter(
+    (candidate) =>
+      candidate.kind === "bot" &&
+      (candidate.botStrategy ?? DEFAULT_BOT_STRATEGY) === "race-to-lock",
+  );
+  const referenceScore = raceBots.length
+    ? raceBots.reduce((sum, bot) => sum + playerScore(bot), 0) / raceBots.length
+    : null;
+  const scoreRatio =
+    referenceScore !== null && referenceScore > 0
+      ? currentPlayerScore / referenceScore
+      : null;
   return {
-    version: "training-signal-v1",
-    rating: Math.round(700 + quality * 950 + Math.max(-100, Math.min(100, scoreDelta * 3))),
+    version: "training-signal-v2",
+    playerScore: currentPlayerScore,
+    referenceScore,
+    referencePlayers: raceBots.length,
+    scoreRatio,
     quality,
     confidence: Math.min(1, entries.length / 24),
     decisions: entries.length,
@@ -926,7 +950,9 @@ export function serializeGame(state: GameState): string {
 
 export function deserializeGame(serialized: string): GameState {
   const state = JSON.parse(serialized) as GameState;
-  if (state.version !== 1) throw new Error("Unsupported game-state version");
+  if (state.version !== 1 && state.version !== 2) {
+    throw new Error("Unsupported game-state version");
+  }
   state.players.forEach((player, index) => {
     player.accent ??= PLAYER_ACCENTS[index % PLAYER_ACCENTS.length];
     if (player.kind === "bot") player.botStrategy ??= DEFAULT_BOT_STRATEGY;

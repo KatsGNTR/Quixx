@@ -57,15 +57,20 @@ WITH eligible_sessions AS (
     HAVING count(*) = bot_count
        AND count(DISTINCT bot.value ->> 'botStrategy') = 1
   ) AS bot_summary
-  LEFT JOIN LATERAL jsonb_array_elements(
-    coalesce(
-      jsonb_extract_path(
-        latest_state,
-        'assessments',
-        human_player ->> 'id'
-      ),
-      '[]'::jsonb
-    )
+  LEFT JOIN LATERAL (
+    SELECT item.value
+    FROM jsonb_array_elements(
+      coalesce(
+        jsonb_extract_path(
+          latest_state,
+          'assessments',
+          human_player ->> 'id'
+        ),
+        '[]'::jsonb
+      )
+    ) AS item(value)
+    WHERE item.value ->> 'signalVersion' IS NULL
+       OR item.value ->> 'signalVersion' = 'training-signal-v1'
   ) AS assessment(value) ON true
   GROUP BY
     account_group,

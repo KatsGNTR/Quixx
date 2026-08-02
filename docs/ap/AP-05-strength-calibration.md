@@ -9,17 +9,18 @@ clear limits.
 ## Status
 
 In progress — foundation complete and publication data-gated as of 2026-08-02.
-The reproducible candidate, privacy-safe extraction, tests, and product fallback
-are implemented. Production has zero eligible completed trainer games, so no
-calibration model is fitted or published.
+The reproducible v1 candidate, privacy-safe extraction, tests, and product
+fallback are implemented. The dated baseline had zero eligible completed
+trainer games and the current private single-account data remains far below the
+publication gates, so no calibration model is fitted or published.
 
 ## Context
 
-The current strength result is provisional. It is useful as an experimental
-signal, but it is not an Elo rating and must not be presented as one. Bot policy
-difficulty and measured human-game strength are separate concepts: changing a
-bot can change the benchmark without changing the meaning of the player's
-historical performance.
+The current `training-signal-v2` result is provisional. It is a transparent
+current-score ratio against Race-to-Lock bots in the same game, not an Elo
+rating, and must not be presented as one. Bot policy difficulty and measured
+human-game strength are separate concepts: changing a bot can change the
+benchmark without changing the meaning of the player's historical performance.
 
 Calibration must avoid data leakage, unstable cohorts, and false precision.
 Every published result needs a model/data version and a fallback for
@@ -123,9 +124,17 @@ insufficient evidence.
 
 ## Delivered foundation
 
-- `training-signal-v1` replaces the decorative four-digit live rating in the
-  product. It shows a neutral collecting state with no decisions, labels its
-  24-decision bar as in-game evidence, and remains visibly provisional.
+- `training-signal-v1` replaced the decorative four-digit live rating and is
+  retained as the frozen input contract for `human-strength-v1-candidate`.
+- `training-signal-v2` is the current visibly provisional product fallback. It
+  shows the uncapped human-score to mean Race-bot score ratio plus both point
+  values, and withholds the ratio without a positive Race denominator.
+- Human move review now ranks choices with Race-to-Lock and writes explicit
+  `referenceStrategy` and `signalVersion` metadata. The v1 extraction excludes
+  those v2 entries instead of mixing incompatible references.
+- New games use game-state version 2 for those semantics. Version-1 replay is
+  retained with the original heuristic reference and exact legacy assessment
+  shape.
 - Trainer setup independently selects one, two, or three bots plus agent
   difficulty. The engine already bounds games to four total players, and the
   existing `bot_count` history field needs no migration.
@@ -144,6 +153,8 @@ insufficient evidence.
   records the compact production inventory and the failed publication gate.
 - Production version 19 ships the honest provisional signal, selectable trainer
   bot count, and offline calibration foundation without a schema migration.
+- Production version 22 ships the Race score comparison, game-state version 2,
+  and backward-compatible version-1 replay without a database schema migration.
 
 The publication gate is 300 eligible trainer games, 30 account groups, 60
 held-out games, and 30 games in each of the nine supported slices. Even after

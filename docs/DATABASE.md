@@ -123,7 +123,10 @@ To reconstruct a game:
 4. Seek from the nearest accepted snapshot and apply later commands in order.
 
 The initial session state guarantees a replay starting point. Snapshots only
-reduce replay work.
+reduce replay work. State versions 1 and 2 are supported. Version 1 retains the
+original heuristic move-review calculation and unversioned assessment shape;
+new version-2 games use Race-referenced move review. Mixed state versions
+within a session payload are rejected.
 
 For list and aggregate views, select compact metadata or `final_stats`. Do not
 fetch `initial_state`, `latest_state`, or snapshot JSON unless replay requires
@@ -137,11 +140,13 @@ extract-local account group, completion date, trainer cohort fields, compact
 score outcomes, and assessment aggregates. It does not return the raw owner,
 game ID, names, email, commands, snapshots, or complete state documents.
 
-The current production inventory has no completed eligible trainer games, so no
-calibration extract or model artifact has been produced. The existing schema
-already stores bot count, difficulty, bot-policy metadata, and compatible state
-needed by the future aggregate query; selectable trainer bot count requires no
-schema migration.
+The dated AP-05 baseline had no completed eligible trainer games, and no
+calibration model artifact has been produced. The current private data remains
+far below the publication gate. The existing schema already stores bot count,
+difficulty, bot-policy metadata, and compatible state needed by the future
+aggregate query. Signal v2 adds assessment metadata inside game-state version-2
+JSON and requires no schema migration; the v1 extract remains limited to state
+version 1 and excludes those newer entries.
 
 ## Environment
 

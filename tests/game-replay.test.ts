@@ -14,8 +14,9 @@ import { applyCommand, createGame, currentActor } from "../lib/qwixx.ts";
 
 const gameId = "d58e59e2-7236-4c64-9c9d-9cc9d608f4ad";
 
-function gameFixture(): HistoryGame {
+function gameFixture(stateVersion: 1 | 2 = 2): HistoryGame {
   const initialState = createGame({ humanCount: 2, botCount: 0, seed: 409 });
+  initialState.version = stateVersion;
   const actor = currentActor(initialState);
   assert.ok(actor);
   const command = { type: "roll" as const, playerId: actor.id };
@@ -23,7 +24,7 @@ function gameFixture(): HistoryGame {
   return {
     gameId,
     mode: "local",
-    stateVersion: 1,
+    stateVersion: initialState.version,
     humanCount: 2,
     botCount: 0,
     difficulty: null,
@@ -70,6 +71,14 @@ test("replay derives state from commands and accepts only matching snapshots", (
   assert.deepEqual(replayStateAt(replay, 1), game.latestState);
 });
 
+test("replay supports legacy v1 and current v2 command streams", () => {
+  for (const stateVersion of [1, 2] as const) {
+    const replay = prepareReplay(gameFixture(stateVersion));
+    assert.equal(replay.supported, true);
+    assert.equal(replay.error, null);
+  }
+});
+
 test("replay rejects gaps, corrupt final state, and unsupported versions", () => {
   const gap = gameFixture();
   gap.moves[0].sequence = 2;
@@ -80,7 +89,7 @@ test("replay rejects gaps, corrupt final state, and unsupported versions", () =>
   assert.match(prepareReplay(corrupt).error ?? "", /final state/);
 
   const unsupported = gameFixture();
-  unsupported.stateVersion = 2;
+  unsupported.stateVersion = 3;
   assert.match(prepareReplay(unsupported).error ?? "", /newer replay format/);
 });
 

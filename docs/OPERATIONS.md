@@ -11,7 +11,7 @@ Last verified: 2026-08-02.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 21 (`prod-sites-v21`) |
+| Saved Sites release | Version 22 (`prod-sites-v22`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -284,10 +284,11 @@ Release provenance is recorded in [`RELEASES.md`](RELEASES.md).
   six-hour plan window.
 - Account-level bulk export is not implemented; per-game export is available.
 - Explicit resume of unfinished games remains separately unscheduled work.
-- AP-05 calibration publication is data-gated: the 2026-08-02 inventory has no
-  eligible completed trainer games and only one represented account. Keep the
-  product on `training-signal-v1` until the documented evidence and evaluation
-  gates pass.
+- AP-05 calibration publication is data-gated: the private dataset remains far
+  below the declared game/account/slice thresholds. Keep the product on the
+  provisional `training-signal-v2`; the historical
+  `human-strength-v1-candidate` remains disabled until its documented evidence
+  and evaluation gates pass.
 
 ## Incident checklist
 

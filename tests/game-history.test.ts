@@ -451,6 +451,35 @@ test("local multiplayer moves validate with sequence and actor metadata", () => 
   assert.equal(payload.moves[0].command.type, "roll");
 });
 
+test("sync validation rejects mixed state versions", () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 225 });
+  const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
+  latest.version = 1;
+
+  assert.equal(
+    parseGameSyncPayload({
+      gameId,
+      writeToken,
+      mode: "local",
+      startedAt: "2026-08-01T12:00:00.000Z",
+      initialState: initial,
+      latestState: latest,
+      latestSequence: 1,
+      moves: [
+        {
+          sequence: 1,
+          command: { type: "roll", playerId: "human-1" },
+          actorKind: "human",
+          phase: "roll",
+          roundNumber: 1,
+          clientCreatedAt: "2026-08-01T12:00:01.000Z",
+        },
+      ],
+    }),
+    null,
+  );
+});
+
 test("sync validation rejects a forged actor kind", () => {
   const initial = createGame({ humanCount: 2, botCount: 0, seed: 227 });
   const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });

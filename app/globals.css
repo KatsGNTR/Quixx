@@ -281,8 +281,10 @@ button { color: inherit; }
 .rating-line { display: flex; align-items: flex-end; justify-content: space-between; margin: 18px 0 12px; }
 .rating-line > strong { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 43px; letter-spacing: -.06em; }
 .rating-line div { display: flex; flex-direction: column; text-align: right; }.rating-line div span { font-weight: 800; }.rating-line small { color: var(--muted); font-size: 10px; }
-.confidence-bar { height: 7px; border-radius: 99px; background: #e5e2d9; overflow: hidden; }.confidence-bar i { display: block; height: 100%; background: var(--ink); border-radius: inherit; transition: width 180ms ease; }
-.confidence-copy { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; margin-top: 6px; }
+.score-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.score-comparison div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 9px 10px; border: 1px solid var(--rule); border-radius: 8px; background: rgba(255,255,255,.5); }
+.score-comparison span { color: var(--muted); font-size: 10px; font-weight: 700; }
+.score-comparison strong { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 16px; }
 .move-review { margin-top: 14px; padding: 10px 11px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; border-radius: 8px; background: #e8f3ec; border: 1px solid #bfdac8; }
 .move-review.warning { background: #fff2dc; border-color: #e4c58b; }.move-review span { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 800; }.move-review strong { font-size: 12px; }.move-review small { grid-column: 1/-1; color: var(--muted); font-size: 10px; }
 .method-note { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.45; }

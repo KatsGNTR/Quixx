@@ -48,8 +48,8 @@ Important engine features for future online play:
 | Policy | Purpose |
 | --- | --- |
 | `heuristic-v1` | Original one-step baseline |
-| `heuristic-v2` | Phase-aware assessment reference |
-| `race-to-lock` | Markov-table-inspired independent race policy and trainer default |
+| `heuristic-v2` | Phase-aware reproducible benchmark policy |
+| `race-to-lock` | Markov-table-inspired trainer default and live move-review reference |
 
 `scripts/benchmark-bots.ts` performs paired-seed, seat-swapped head-to-head
 games. `scripts/benchmark-constellations.ts` evaluates mixed two-to-four-player
@@ -58,6 +58,20 @@ compositions and rotates policies through seats.
 Browser policy comparisons must preserve seed reporting and seat balance. The
 Python simulator currently uses the original score-and-gap baseline and must
 not be described as an exact implementation of current TypeScript policies.
+
+The provisional live `training-signal-v2` is deliberately simpler than a
+calibration model: it divides the viewed human's current score by the mean
+current score of the Race-to-Lock bots in the same trainer game. The numerical
+ratio is uncapped, exposes both point values, and remains unavailable without a
+positive Race denominator. Last-decision review also ranks options with
+Race-to-Lock. Historical unversioned assessment entries retain their original
+`training-signal-v1`/`heuristic-v2` meaning.
+
+New games therefore use `GameState.version = 2`. The replay engine supports
+both state versions: version 1 replays with the original heuristic assessment
+options and exact legacy entry shape, while version 2 uses the Race-referenced
+assessment semantics. Initial, latest, and snapshot states in one sync payload
+must all declare the same version.
 
 `python/src/qwixx_sim/calibration.py` is a separate offline AP-05 analysis
 boundary. It consumes only the declared privacy-safe JSONL schema, keeps whole
