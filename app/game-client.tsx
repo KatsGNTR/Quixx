@@ -648,6 +648,30 @@ export default function GameClient() {
   const viewedPlayer = actor?.kind === "human" ? actor : game.players[0];
   const assessment = strengthEstimate(game, viewedPlayer.id);
   const lastAssessment = game.assessments[viewedPlayer.id]?.at(-1);
+  const scoreRatio =
+    assessment.scoreRatio === null
+      ? "—"
+      : `${Math.round(assessment.scoreRatio * 100)}%`;
+  const raceScore =
+    assessment.referenceScore === null
+      ? "—"
+      : Number.isInteger(assessment.referenceScore)
+        ? String(assessment.referenceScore)
+        : assessment.referenceScore.toFixed(1);
+  const comparisonStatus =
+    assessment.referencePlayers === 0
+      ? "Trainer only"
+      : assessment.scoreRatio === null
+        ? "Collecting"
+        : assessment.scoreRatio > 1.05
+          ? "Ahead"
+          : assessment.scoreRatio >= 0.95
+            ? "Level"
+            : "Behind";
+  const raceLabel =
+    assessment.referencePlayers > 1
+      ? `Race avg. (${assessment.referencePlayers})`
+      : "Race bot";
   const activePlayer = game.players[game.activeIndex];
   const isViewedPlayerActive = viewedPlayer.id === activePlayer.id;
   const rollKey = game.phase === "roll" ? `${game.rngSeed}-${game.round}-${game.activeIndex}` : null;
@@ -976,10 +1000,12 @@ export default function GameClient() {
 
         <aside className="secondary-panel" aria-label="Analysis and activity">
           <section className="strength-card">
-            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Training signal</h3></div><span className="provisional">Provisional · Signal v1</span></div>
-            <div className="rating-line"><strong>{assessment.decisions > 0 ? `${Math.round(assessment.quality * 100)}%` : "—"}</strong><div><span>{assessment.decisions < 8 ? "Collecting" : assessment.quality >= 0.85 ? "Strong" : assessment.quality >= 0.7 ? "Solid" : "Developing"}</span><small>decision signal</small></div></div>
-            <div className="confidence-bar"><i style={{ width: `${assessment.confidence * 100}%` }} /></div>
-            <div className="confidence-copy"><span>{assessment.decisions} decisions</span><span>{Math.round(assessment.confidence * 100)}% in-game evidence</span></div>
+            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Race comparison</h3></div><span className="provisional">Provisional · Signal v2</span></div>
+            <div className="rating-line"><strong>{scoreRatio}</strong><div><span>{comparisonStatus}</span><small>score ratio</small></div></div>
+            <div className="score-comparison" aria-label="Current score comparison">
+              <div><span>You</span><strong>{assessment.playerScore}</strong></div>
+              <div><span>{raceLabel}</span><strong>{raceScore}</strong></div>
+            </div>
             {lastAssessment && (
               <div className={`move-review ${lastAssessment.quality < 0.55 ? "warning" : ""}`}>
                 <span>Last decision</span>
@@ -987,7 +1013,7 @@ export default function GameClient() {
                 <small>{lastAssessment.chosen === lastAssessment.best ? `Best: ${lastAssessment.best}` : `Played ${lastAssessment.chosen} · best ${lastAssessment.best}`}</small>
               </div>
             )}
-            <p className="method-note">Signal v1 compares decisions with heuristic-v2. It is not a population rating; 24 decisions fill the in-game evidence bar.</p>
+            <p className="method-note">Signal v2 divides your current score by the average current score of the Race-to-Lock bots at this table, so it can exceed 100%. Move review also uses Race-to-Lock. It is not a population rating.</p>
           </section>
 
           <section className="activity-card">

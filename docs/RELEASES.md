@@ -23,12 +23,12 @@ included.
 | 18 | `prod-sites-v18` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Delayed-save recovery test, responsive action-bar QA at 1280/1024/800/720/390/360 pixels, production sync-log review, and Neon health query | Superseded, rollback candidate |
 | 19 | `prod-sites-v19` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-05 calibration foundation, selectable one-to-three-bot trainer setup, full TypeScript/Python tests, production artifact smoke, and Neon aggregate gate review | Superseded, rollback candidate |
 | 20 | `prod-sites-v20` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | History drain regression (`64 + 64 + 2`), full TypeScript/Python tests, production artifact smoke, worker-log review, and compact Neon health query | Superseded; ordinary browser transport remained defective |
-| 21 | `prod-sites-v21` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | XHR acknowledgement and immediate beacon-safety regressions, full TypeScript/Python tests, production artifact smoke, sync-log review, and compact Neon verification | Current |
+| 21 | `prod-sites-v21` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | XHR acknowledgement and immediate beacon-safety regressions, full TypeScript/Python tests, production artifact smoke, sync-log review, and compact Neon verification | Superseded, rollback candidate |
+| 22 | `prod-sites-v22` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Race-referenced move review, uncapped score-ratio and state-version 1/2 replay regressions, full TypeScript/Python tests, production artifact and private deployment verification | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-Version 20 retains the immediately preceding production source and archive for
-emergency rollback, but its confirmed persistence defect makes forward repair
-the preferred response to a version 21 save incident.
+Version 21 retains the immediately preceding production source and archive and
+is the rollback candidate for version 22.
 
 ## Recording a release
 

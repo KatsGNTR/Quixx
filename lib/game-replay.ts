@@ -1,7 +1,7 @@
 import type { HistoryGame } from "./game-history-access.ts";
 import { applyCommand, type GameState } from "./qwixx.ts";
 
-export const REPLAY_STATE_VERSION = 1;
+export const REPLAY_STATE_VERSIONS: ReadonlySet<number> = new Set([1, 2]);
 
 export interface PreparedReplay {
   game: HistoryGame;
@@ -13,9 +13,9 @@ export interface PreparedReplay {
 
 export function prepareReplay(game: HistoryGame): PreparedReplay {
   const unsupported =
-    game.stateVersion !== REPLAY_STATE_VERSION ||
-    game.initialState.version !== REPLAY_STATE_VERSION ||
-    game.latestState.version !== REPLAY_STATE_VERSION;
+    !REPLAY_STATE_VERSIONS.has(game.stateVersion) ||
+    game.initialState.version !== game.stateVersion ||
+    game.latestState.version !== game.stateVersion;
   if (unsupported) {
     return failed(game, "This game uses a newer replay format.");
   }

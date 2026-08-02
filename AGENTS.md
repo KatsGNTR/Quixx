@@ -26,9 +26,10 @@ Before cross-cutting work, read:
 - Human-involved trainer and local games must remain persistable.
 - Trainer setup supports one human against one, two, or three bots.
 - `race-to-lock` remains the trainer default.
-- `heuristic-v2` remains the move-quality assessment reference unless
-  reproducible, seat-balanced evidence justifies a deliberate change.
-- `training-signal-v1` is explicitly provisional and is not a population
+- `race-to-lock` is also the live move-review reference. The displayed
+  `training-signal-v2` is the uncapped current human-score to mean Race-bot
+  score ratio; `heuristic-v2` remains available as a benchmark policy.
+- `training-signal-v2` is explicitly provisional and is not a population
   rating. Do not publish `human-strength-v1-candidate` until every AP-05 data
   and evaluation gate passes.
 
@@ -61,6 +62,9 @@ Before cross-cutting work, read:
 ## Persistence invariants
 
 - `GameState` and `GameCommand` are the replay source of truth.
+- New games use game-state version 2. Replay must continue to accept version 1
+  with its original heuristic move-review semantics; never reinterpret a
+  stored version-1 command stream with version-2 assessment rules.
 - Every move has a monotonically increasing per-game `sequence`.
 - Writes are idempotent on `(game_id, sequence)`.
 - A session update is accepted only when the supplied random write token hashes
@@ -90,8 +94,8 @@ Last verified: 2026-08-02.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 21, recorded by tag
-  `prod-sites-v21`.
+- Current saved Sites release: version 22, recorded by tag
+  `prod-sites-v22`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force

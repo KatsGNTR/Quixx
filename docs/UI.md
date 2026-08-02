@@ -20,11 +20,14 @@ must remain persistable and visible in history metadata.
 
 ## Training signal
 
-- The live analysis is `training-signal-v1`, not an Elo or population rating.
-- With no assessed decision, show a neutral collecting state rather than a
-  decorative midpoint number.
-- Show decision quality only after evidence exists and describe the 24-decision
-  bar as in-game evidence, not statistical confidence.
+- The live analysis is `training-signal-v2`, not an Elo or population rating.
+- In trainer games, divide the viewed human's current score by the mean current
+  score of all Race-to-Lock bots at that table. Do not cap the percentage at
+  100%.
+- Show both underlying point values so the ratio remains understandable.
+- When there is no Race bot or the Race reference score is not positive, show
+  a neutral unavailable/collecting state instead of inventing a denominator.
+- Use Race-to-Lock for the separate last-decision review as well.
 - Keep the provisional and signal-version labels visible.
 - `human-strength-v1-candidate` remains offline and must not replace the live
   signal until the AP-05 data and evaluation gates pass.

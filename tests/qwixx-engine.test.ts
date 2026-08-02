@@ -194,12 +194,95 @@ test("trainer supports one to three selectable bots", () => {
   }
 });
 
-test("the provisional strength signal is explicitly versioned", () => {
+test("the provisional Race score signal is explicitly versioned", () => {
   const game = createGame({ humanCount: 1, botCount: 1, seed: 108 });
   const signal = strengthEstimate(game, "human-1");
-  assert.equal(signal.version, "training-signal-v1");
+  assert.equal(signal.version, "training-signal-v2");
+  assert.equal(signal.playerScore, 0);
+  assert.equal(signal.referenceScore, 0);
+  assert.equal(signal.scoreRatio, null);
   assert.equal(signal.decisions, 0);
   assert.equal(signal.confidence, 0);
+});
+
+test("the Race score ratio can exceed one hundred percent", () => {
+  const game = createGame({
+    humanCount: 1,
+    botCount: 3,
+    botStrategies: ["race-to-lock", "race-to-lock", "heuristic-v2"],
+    seed: 109,
+  });
+  game.players[0].rows.red.marks = [0, 1, 2, 3];
+  game.players[1].rows.red.marks = [0, 1];
+  game.players[2].rows.red.marks = [0, 1, 2];
+  game.players[3].rows.red.marks = [0, 1, 2, 3, 4];
+
+  const signal = strengthEstimate(game, "human-1");
+
+  assert.equal(signal.playerScore, 10);
+  assert.equal(signal.referenceScore, 4.5);
+  assert.equal(signal.referencePlayers, 2);
+  assert.equal(signal.scoreRatio, 10 / 4.5);
+  assert.ok(signal.scoreRatio > 1);
+});
+
+test("local games do not invent a Race score denominator", () => {
+  const game = createGame({ humanCount: 2, botCount: 0, seed: 111 });
+  game.players[0].rows.red.marks = [0, 1, 2];
+
+  const signal = strengthEstimate(game, "human-1");
+
+  assert.equal(signal.playerScore, 6);
+  assert.equal(signal.referenceScore, null);
+  assert.equal(signal.referencePlayers, 0);
+  assert.equal(signal.scoreRatio, null);
+});
+
+test("human move review uses Race-to-Lock as its reference", () => {
+  let game = createGame({ humanCount: 1, botCount: 0, seed: 110 });
+  game.phase = "white";
+  game.whitePending = [0];
+  game.dice.white = [3, 4];
+
+  game = applyCommand(game, {
+    type: "mark",
+    playerId: "human-1",
+    color: "red",
+    value: 7,
+  });
+
+  const review = game.assessments["human-1"].at(-1);
+  assert.equal(review?.chosen, "red 7");
+  assert.equal(review?.best, "pass");
+  assert.equal(review?.referenceStrategy, "race-to-lock");
+  assert.equal(review?.signalVersion, "training-signal-v2");
+});
+
+test("legacy v1 states preserve the original move-review shape", () => {
+  let game = createGame({ humanCount: 1, botCount: 0, seed: 112 });
+  game.version = 1;
+  game.phase = "white";
+  game.whitePending = [0];
+  game.dice.white = [3, 4];
+
+  game = applyCommand(game, {
+    type: "mark",
+    playerId: "human-1",
+    color: "red",
+    value: 7,
+  });
+
+  const review = game.assessments["human-1"].at(-1);
+  assert.deepEqual(Object.keys(review ?? {}), [
+    "round",
+    "phase",
+    "chosen",
+    "best",
+    "quality",
+    "loss",
+  ]);
+  assert.equal(review?.referenceStrategy, undefined);
+  assert.equal(review?.signalVersion, undefined);
 });
 
 test("bot advancement exposes every applied command for durable game logs", () => {

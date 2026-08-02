@@ -61,12 +61,12 @@ test("renders a non-blocking game-history status", async () => {
   assert.match(html, /role="status"/);
 });
 
-test("renders the versioned provisional training signal without a fake rating", async () => {
+test("renders the versioned provisional Race score comparison", async () => {
   const html = await renderRootHtml();
-  assert.match(html, /Training signal/);
-  assert.match(html, /Provisional · Signal v1/);
-  assert.match(html, /decision signal/);
-  assert.match(html, /in-game evidence/);
-  assert.match(html, /width:0%/);
+  assert.match(html, /Race comparison/);
+  assert.match(html, /Provisional · Signal v2/);
+  assert.match(html, /score ratio/);
+  assert.match(html, /Race avg\. \(2\)/);
+  assert.match(html, /can exceed 100%/);
   assert.doesNotMatch(html, />1,175</);
 });

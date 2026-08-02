@@ -82,7 +82,11 @@ function hasValidPlayerRows(value: unknown): boolean {
 }
 
 export function isGameState(value: unknown): value is GameState {
-  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.players)) {
+  if (
+    !isRecord(value) ||
+    (value.version !== 1 && value.version !== 2) ||
+    !Array.isArray(value.players)
+  ) {
     return false;
   }
   const players = value.players;
@@ -158,6 +162,10 @@ function samePlayers(left: GameState, right: GameState): boolean {
   );
 }
 
+function sameStateVersion(left: GameState, right: GameState): boolean {
+  return left.version === right.version;
+}
+
 export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
   if (
     !isRecord(value) ||
@@ -169,6 +177,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
     !isIsoTimestamp(value.startedAt) ||
     !isGameState(value.initialState) ||
     !isGameState(value.latestState) ||
+    !sameStateVersion(value.initialState, value.latestState) ||
     !samePlayers(value.initialState, value.latestState) ||
     !isIntegerBetween(value.latestSequence, 0, 1_000_000) ||
     !Array.isArray(value.moves) ||
@@ -202,6 +211,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
       !isIsoTimestamp(candidate.clientCreatedAt) ||
       (candidate.snapshotState !== undefined &&
         (!isGameState(candidate.snapshotState) ||
+          !sameStateVersion(value.initialState, candidate.snapshotState) ||
           !samePlayers(value.initialState, candidate.snapshotState)))
     ) {
       return null;
