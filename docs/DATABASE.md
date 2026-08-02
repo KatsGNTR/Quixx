@@ -125,6 +125,20 @@ For list and aggregate views, select compact metadata or `final_stats`. Do not
 fetch `initial_state`, `latest_state`, or snapshot JSON unless replay requires
 them.
 
+## Calibration extraction
+
+AP-05 uses [`calibration/extract-v1.sql`](calibration/extract-v1.sql) only when
+the aggregate evidence gate warrants an analysis run. The query returns an
+extract-local account group, completion date, trainer cohort fields, compact
+score outcomes, and assessment aggregates. It does not return the raw owner,
+game ID, names, email, commands, snapshots, or complete state documents.
+
+The current production inventory has no completed eligible trainer games, so no
+calibration extract or model artifact has been produced. The existing schema
+already stores bot count, difficulty, bot-policy metadata, and compatible state
+needed by the future aggregate query; selectable trainer bot count requires no
+schema migration.
+
 ## Environment
 
 Local development reads the ignored root `.env`:

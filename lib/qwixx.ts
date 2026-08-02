@@ -891,6 +891,7 @@ export function createGame(config: GameConfig = {}): GameState {
 }
 
 export function strengthEstimate(state: GameState, playerId: string): {
+  version: "training-signal-v1";
   rating: number;
   quality: number;
   confidence: number;
@@ -910,6 +911,7 @@ export function strengthEstimate(state: GameState, playerId: string): {
           opponents.length
       : 0;
   return {
+    version: "training-signal-v1",
     rating: Math.round(700 + quality * 950 + Math.max(-100, Math.min(100, scoreDelta * 3))),
     quality,
     confidence: Math.min(1, entries.length / 24),

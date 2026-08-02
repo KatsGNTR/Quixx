@@ -8,9 +8,10 @@ clear limits.
 
 ## Status
 
-Planned. Data collection can continue under the current provisional model, but
-published calibration waits for enough privacy-reviewed, quality-controlled
-games.
+In progress — foundation complete and publication data-gated as of 2026-08-02.
+The reproducible candidate, privacy-safe extraction, tests, and product fallback
+are implemented. Production has zero eligible completed trainer games, so no
+calibration model is fitted or published.
 
 ## Context
 
@@ -32,6 +33,8 @@ insufficient evidence.
   percentile within a declared cohort, or calibrated expected score.
 - Specify included modes, player counts, rule versions, completion states, and
   minimum sample requirements.
+- Treat trainer bot count and difficulty as explicit cohort dimensions; trainer
+  setup supports one to three bots.
 - Keep bot-policy identifiers separate from player-strength versions.
 - Define which game-derived features are permitted and why they are needed.
 - Exclude direct personal identifiers and minimize database columns selected
@@ -102,6 +105,8 @@ insufficient evidence.
   overconfident number.
 - Bot policy strength is named and versioned separately from human performance
   calibration.
+- Trainer setup allows one, two, or three bots and records the chosen count in
+  the existing history metadata.
 
 ## Verification
 
@@ -115,6 +120,35 @@ insufficient evidence.
    calibration versions.
 7. Review user-facing wording for false precision and unsupported competitive
    claims.
+
+## Delivered foundation
+
+- `training-signal-v1` replaces the decorative four-digit live rating in the
+  product. It shows a neutral collecting state with no decisions, labels its
+  24-decision bar as in-game evidence, and remains visibly provisional.
+- Trainer setup independently selects one, two, or three bots plus agent
+  difficulty. The engine already bounds games to four total players, and the
+  existing `bot_count` history field needs no migration.
+- [`../calibration/extract-v1.sql`](../calibration/extract-v1.sql) defines the
+  privacy-safe trainer extract and rejects unsupported cohorts before output.
+- [`../calibration/METHOD_V1.md`](../calibration/METHOD_V1.md) declares the
+  target, nine bot-count/difficulty slices, account/time split, baseline, ridge
+  candidate, evaluation metrics, uncertainty, and publication rules.
+- `python/src/qwixx_sim/calibration.py` validates the narrow JSONL contract,
+  hashes canonical input, fails closed on insufficient evidence, prevents
+  account leakage, and produces deterministic baseline/candidate reports.
+- Synthetic fixtures and tests cover identity-field rejection, the production
+  gate, account isolation, deterministic input order, slice evaluation, and
+  reproducible bootstrap uncertainty.
+- [`../calibration/BASELINE_2026-08-02.md`](../calibration/BASELINE_2026-08-02.md)
+  records the compact production inventory and the failed publication gate.
+- Production version 19 ships the honest provisional signal, selectable trainer
+  bot count, and offline calibration foundation without a schema migration.
+
+The publication gate is 300 eligible trainer games, 30 account groups, 60
+held-out games, and 30 games in each of the nine supported slices. Even after
+that gate passes, the candidate must beat the baseline with a wholly positive
+95% MAE-improvement interval and avoid material slice regressions.
 
 ## Risks and mitigations
 
