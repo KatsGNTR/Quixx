@@ -73,10 +73,14 @@ gate is not met. It never runs in the production request path.
 2. Wait until the first accepted human or bot command.
 3. Send that command together with the complete original initial state.
 4. Attach snapshots at sequence zero, every 16 commands, and game completion.
-5. Retry failed batches with bounded exponential backoff.
-6. Use a best-effort page-exit beacon for the final pending batch.
+5. Send normal incremental writes without the page-exit `keepalive` channel and
+   retry failed batches with bounded exponential backoff.
+6. Drain every pending 64-command batch in the background when another game
+   replaces the recorder.
+7. Use a best-effort page-exit beacon only as final navigation fallback.
 
-Recorder generations isolate rapid restarts. The UI observes only a small
+Recorder generations isolate rapid restarts while retired recorders finish
+their own ordered queues. The UI observes only a small
 waiting/saving/saved/retrying/long-delay state and never receives database
 credentials or technical server errors.
 

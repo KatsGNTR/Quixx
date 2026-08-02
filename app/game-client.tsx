@@ -654,12 +654,11 @@ export default function GameClient() {
   const rollReady = rollKey !== null && readyRollKey === rollKey;
 
   function replaceHistoryRecorder(initialState: GameState, mode: "trainer" | "local") {
-    historyRef.current?.flushOnPageHide();
-    historyRef.current?.dispose();
-
+    const previousRecorder = historyRef.current;
     const generation = historyGenerationRef.current + 1;
     historyGenerationRef.current = generation;
     setHistoryStatus("waiting");
+    previousRecorder?.retire();
     historyRef.current = new GameHistoryRecorder(initialState, mode, {
       onStatusChange: (status) => {
         if (historyGenerationRef.current === generation) {
@@ -684,7 +683,7 @@ export default function GameClient() {
       window.removeEventListener("online", retryPendingHistory);
       document.removeEventListener("visibilitychange", retryWhenVisible);
       historyRef.current?.flushOnPageHide();
-      historyRef.current?.dispose();
+      historyRef.current?.retire();
       historyRef.current = null;
     };
   }, []);

@@ -90,8 +90,8 @@ Last verified: 2026-08-02.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 19, recorded by tag
-  `prod-sites-v19`.
+- Current saved Sites release: version 20, recorded by tag
+  `prod-sites-v20`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -109,6 +109,9 @@ Last verified: 2026-08-02.
 - Durable history begins with the first accepted command. Sync health is
   visible, stale sessions transition to `abandoned`, and bounded retention is
   enforced by opportunistic six-hour maintenance.
+- Normal incremental sync uses the regular same-origin request channel. When a
+  new game replaces a recorder, the retired recorder must drain every pending
+  ordered batch before disposal; the page-exit beacon remains fallback only.
 - Completed history is owner-scoped and rate-limited. Commands drive replay;
   validated snapshots only accelerate it. Per-game export and cascading
   deletion are live.

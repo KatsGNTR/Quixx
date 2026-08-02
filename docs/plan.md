@@ -23,6 +23,8 @@ The following foundation is complete:
 - production Neon history for human-involved games;
 - deferred first-command persistence, visible sync health, and automated
   session lifecycle maintenance;
+- complete background draining of replaced history recorders across bounded
+  batches;
 - authenticated completed-game history, deterministic replay, versioned
   per-game export, and cascading owner deletion;
 - OpenAI Sites production deployment;
@@ -344,6 +346,18 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   95% MAE-improvement interval before publication review.
 - Reason: The current single-account dataset cannot support population claims;
   an explicit no-model result is safer than false precision.
+
+### D-029 — Replaced recorders drain before disposal
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: Normal incremental saves use ordinary same-origin fetches. Starting
+  a new game retires the previous recorder without cancelling its work; it
+  continues retrying and drains every ordered 64-command batch before disposal.
+  `sendBeacon` remains a page-navigation fallback only.
+- Reason: Production evidence showed that page-exit fallback preserved exactly
+  the first 64 commands of longer games while the browser displayed a delayed
+  save. Disposing immediately after one fallback batch truncated history.
 
 ## Planning rules
 

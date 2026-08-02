@@ -11,7 +11,7 @@ Last verified: 2026-08-02.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 19 (`prod-sites-v19`) |
+| Saved Sites release | Version 20 (`prod-sites-v20`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -235,6 +235,14 @@ Neon key, write-token, or state-payload pattern. Review Neon compute, storage,
 connections, and egress in the provider console at least monthly and after any
 traffic change.
 
+On 2026-08-02, a read-only incident inventory found 17 same-day trainer
+sessions with internally consistent stored move counts: 2 completed sessions
+and 15 unfinished sessions stopped exactly at the 64-command client batch
+limit. Recent fallback writes returned HTTP 200 and worker logs contained no
+error events. Production version 20 fixes the client drain path without a
+schema or data mutation. Historical unfinished rows remain subject to the
+normal lifecycle policy; missing browser-only commands cannot be reconstructed.
+
 ## Recovery
 
 ### Application rollback
@@ -242,7 +250,7 @@ traffic change.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 18 is the immediate rollback candidate for version 19. Its saved
+Sites version 19 is the immediate rollback candidate for version 20. Its saved
 record retains a source commit plus a deployment archive. Rollback validation
 does not mutate production: confirm the version
 record and archive, compare its migration requirements, then deploy that saved
