@@ -54,8 +54,11 @@ management token is included in the browser bundle or repository.
 - Ordered human and bot commands.
 - A snapshot at sequence zero, every 16 commands, and game completion.
 - No database row until the first accepted command.
+- Every newly recorded command group receives an immediate best-effort beacon
+  safety copy while an acknowledged XHR queue remains authoritative for the
+  visible save state.
 - Starting another game retires the previous recorder only after every pending
-  ordered batch has drained; page-exit beacon delivery is fallback only.
+  ordered batch has drained and sends one final beacon safety copy.
 - Automated abandoned-session and 24-month completed-game retention.
 - Final scores, winners, crosses, penalties, locks, rounds, and assessment
   counts.

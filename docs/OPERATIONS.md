@@ -11,7 +11,7 @@ Last verified: 2026-08-02.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 20 (`prod-sites-v20`) |
+| Saved Sites release | Version 21 (`prod-sites-v21`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -239,9 +239,15 @@ On 2026-08-02, a read-only incident inventory found 17 same-day trainer
 sessions with internally consistent stored move counts: 2 completed sessions
 and 15 unfinished sessions stopped exactly at the 64-command client batch
 limit. Recent fallback writes returned HTTP 200 and worker logs contained no
-error events. Production version 20 fixes the client drain path without a
-schema or data mutation. Historical unfinished rows remain subject to the
-normal lifecycle policy; missing browser-only commands cannot be reconstructed.
+error events. Version 20 fixed disposal after the first batch, but a follow-up
+user test after its 11:29 CEST deployment produced no new trainer or local-game
+rows. Production logs showed current browser GET traffic but no history-sync
+POST, proving that the ordinary browser request path still did not reach the
+worker. Version 21 therefore replaces the normal client transport with
+same-origin XHR acknowledgements and mirrors each newly recorded command group
+through the already proven beacon path. It has no schema or data mutation.
+Historical unfinished or absent rows remain subject to the normal lifecycle
+policy; missing browser-only commands cannot be reconstructed.
 
 ## Recovery
 
@@ -250,11 +256,13 @@ normal lifecycle policy; missing browser-only commands cannot be reconstructed.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 19 is the immediate rollback candidate for version 20. Its saved
-record retains a source commit plus a deployment archive. Rollback validation
-does not mutate production: confirm the version
-record and archive, compare its migration requirements, then deploy that saved
-version only when an incident decision calls for rollback.
+Sites version 20 is the immediate source-compatible rollback candidate for
+version 21, but it has a confirmed persistence transport defect. Use it only if
+version 21 causes a broader application outage and explicitly accept the save
+impact. Its saved record retains a source commit plus a deployment archive.
+Rollback validation does not mutate production: confirm the version record and
+archive, compare its migration requirements, then deploy that saved version
+only when an incident decision calls for rollback.
 
 ### Database recovery
 

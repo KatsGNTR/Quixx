@@ -9,6 +9,7 @@ import {
 import {
   GameHistoryRecorder,
   type GameHistorySyncStatus,
+  xhrHistoryFetch,
 } from "../lib/game-history-client.ts";
 import { applyCommand, createGame } from "../lib/qwixx.ts";
 
@@ -97,6 +98,94 @@ test("regular sync does not use the browser page-exit keepalive channel", async 
   await waitFor(() => recorder.getStatus() === "saved");
 
   assert.equal(requestInit?.keepalive, undefined);
+});
+
+test("the default browser transport sends JSON through XMLHttpRequest and returns its status", async () => {
+  const headers = new Map<string, string>();
+  let method = "";
+  let url = "";
+  let asynchronous = false;
+  let body: string | null = null;
+  const request = {
+    status: 202,
+    statusText: "Accepted",
+    responseText: '{"saved":true}',
+    timeout: 0,
+    onload: null as (() => void) | null,
+    onerror: null as (() => void) | null,
+    onabort: null as (() => void) | null,
+    ontimeout: null as (() => void) | null,
+    open(nextMethod: string, nextUrl: string, nextAsynchronous: boolean) {
+      method = nextMethod;
+      url = nextUrl;
+      asynchronous = nextAsynchronous;
+    },
+    setRequestHeader(name: string, value: string) {
+      headers.set(name, value);
+    },
+    send(nextBody: string | null) {
+      body = nextBody;
+      queueMicrotask(() => request.onload?.());
+    },
+  };
+
+  const response = await xhrHistoryFetch(
+    "/api/games/sync",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: '{"gameId":"example"}',
+      credentials: "same-origin",
+    },
+    () => request as unknown as XMLHttpRequest,
+  );
+
+  assert.equal(method, "POST");
+  assert.equal(url, "/api/games/sync");
+  assert.equal(asynchronous, true);
+  assert.equal(request.timeout, 30_000);
+  assert.equal(headers.get("content-type"), "application/json");
+  assert.equal(body, '{"gameId":"example"}');
+  assert.equal(response.status, 202);
+  assert.equal(await response.json().then((value) => value.saved), true);
+});
+
+test("new moves get an immediate beacon safety copy while acknowledged sync is pending", async () => {
+  const initial = createGame({ humanCount: 2, botCount: 0, seed: 224 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  const beaconPayloads: GameSyncPayload[] = [];
+  let releaseRequest: (() => void) | null = null;
+  const requestBlocked = new Promise<void>((resolve) => {
+    releaseRequest = resolve;
+  });
+  const recorder = new GameHistoryRecorder(initial, "local", {
+    fetcher: async () => {
+      await requestBlocked;
+      return Response.json({ saved: true });
+    },
+    sendBeacon: (_url, data) => {
+      void data.text().then((body) => {
+        beaconPayloads.push(JSON.parse(body) as GameSyncPayload);
+      });
+      return true;
+    },
+  });
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: applyCommand(initial, command),
+    },
+  ]);
+  await waitFor(() => beaconPayloads.length === 1);
+
+  assert.deepEqual(beaconPayloads[0].moves.map((move) => move.sequence), [1]);
+  assert.equal(beaconPayloads[0].latestSequence, 1);
+  assert.ok(releaseRequest);
+  releaseRequest();
+  await waitFor(() => recorder.getStatus() === "saved");
 });
 
 test("a retired recorder drains every ordered batch before disposal", async () => {

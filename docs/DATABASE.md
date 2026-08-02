@@ -52,8 +52,12 @@ write.
 4. The latest complete state accompanies every batch.
 5. Sequence multiples of 16 and the terminal state include a replay snapshot.
 6. A completed state updates status, completion time, and final summary.
-7. Network failures retry with bounded backoff while the page is alive.
-8. Page exit attempts one final best-effort beacon.
+7. Each newly recorded command group receives one immediate best-effort beacon
+   safety copy.
+8. An acknowledged XHR queue retries network failures with bounded backoff
+   while the page is alive; only its success produces the visible saved state.
+9. Game replacement and page exit attempt one final best-effort beacon for the
+   oldest pending batch.
 
 Opening, development remounts, and zero-move restarts do not create a session.
 Rapid restarts retire the old recorder and isolate the new game ID, write token,

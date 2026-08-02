@@ -14,13 +14,11 @@ history UI is exposed.
 
 ## Context
 
-The recorder currently sends an initial payload as soon as the browser game is
-initialized. Opening the page or starting a new game can therefore create a
-valid `in_progress` session with sequence zero even if the player never rolls.
-
-Writes retry silently. The player has no visible indication of saving,
-temporary failure, or successful completion. Persisted games also do not resume
-after reload.
+Before AP-03, the recorder sent an initial payload as soon as the browser game
+initialized. Opening the page or starting a new game could therefore create a
+valid `in_progress` session with sequence zero even if the player never rolled.
+Writes retried silently and the player had no visible save state. Persisted
+games still do not resume after reload; that remains a separate boundary.
 
 ## Scope
 
@@ -137,6 +135,11 @@ after reload.
 - Production version 20 removes page-exit `keepalive` from normal fetches and
   drains retired recorders across every 64-command batch. Regression coverage
   verifies a 130-command queue as `64 + 64 + 2` after immediate replacement.
+- Follow-up production evidence showed that version 20 still emitted no normal
+  sync POSTs for the user's browser. Version 21 changes acknowledged delivery
+  to same-origin XHR and mirrors every newly recorded command group through a
+  beacon safety path. Unit coverage verifies XHR method, headers, body, timeout,
+  response status, and beacon payload while acknowledgement is pending.
 
 ## Dependencies
 

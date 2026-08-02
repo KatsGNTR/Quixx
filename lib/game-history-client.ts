@@ -6,6 +6,7 @@ import type { AppliedGameCommand, GameState } from "./qwixx";
 const SYNC_ENDPOINT = "/api/games/sync";
 const MAX_BATCH_SIZE = 64;
 const UNAVAILABLE_AFTER_ATTEMPTS = 5;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 export type GameHistorySyncStatus =
   | "waiting"
@@ -18,6 +19,8 @@ type HistoryFetch = (
   input: RequestInfo | URL,
   init?: RequestInit,
 ) => Promise<Response>;
+
+type XhrFactory = () => XMLHttpRequest;
 
 type RetryTimer = ReturnType<typeof setTimeout>;
 
@@ -33,6 +36,45 @@ export interface GameHistoryRecorderOptions {
 type PendingMove = GameSyncMove & {
   resultingState: GameState;
 };
+
+export function xhrHistoryFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  createRequest: XhrFactory = () => new XMLHttpRequest(),
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const request = createRequest();
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.href
+          : input.url;
+
+    request.open(init.method ?? "GET", url, true);
+    request.timeout = REQUEST_TIMEOUT_MS;
+    new Headers(init.headers).forEach((value, name) => {
+      request.setRequestHeader(name, value);
+    });
+
+    request.onload = () => {
+      if (request.status === 0) {
+        reject(new Error("Game history sync returned no HTTP status"));
+        return;
+      }
+      resolve(
+        new Response(request.responseText, {
+          status: request.status,
+          statusText: request.statusText,
+        }),
+      );
+    };
+    request.onerror = () => reject(new Error("Game history sync network error"));
+    request.onabort = () => reject(new Error("Game history sync aborted"));
+    request.ontimeout = () => reject(new Error("Game history sync timed out"));
+    request.send((init.body ?? null) as string | null);
+  });
+}
 
 function randomBytes(length: number): Uint8Array {
   const bytes = new Uint8Array(length);
@@ -101,10 +143,14 @@ export class GameHistoryRecorder {
     this.initialState = initialState;
     this.mode = mode;
     this.onStatusChange = options.onStatusChange;
-    this.fetcher = options.fetcher ?? fetch;
+    this.fetcher = options.fetcher ?? xhrHistoryFetch;
     this.sendBeacon =
       options.sendBeacon ??
-      ((url, data) => navigator.sendBeacon(url, data));
+      ((url, data) =>
+        typeof navigator !== "undefined" &&
+        typeof navigator.sendBeacon === "function"
+          ? navigator.sendBeacon(url, data)
+          : false);
     this.scheduleRetry = options.scheduleRetry ?? setTimeout;
     this.cancelRetry = options.cancelRetry ?? clearTimeout;
     this.now = options.now ?? (() => new Date());
@@ -112,7 +158,7 @@ export class GameHistoryRecorder {
 
   record(steps: AppliedGameCommand[]): void {
     if (this.disposed) return;
-    let recorded = false;
+    const recordedMoves: PendingMove[] = [];
     for (const step of steps) {
       const actor = step.state.players.find(
         (player) => player.id === step.command.playerId,
@@ -120,7 +166,7 @@ export class GameHistoryRecorder {
       if (!actor) continue;
       const sequence = this.nextSequence;
       this.nextSequence += 1;
-      this.pending.push({
+      const move = {
         sequence,
         command: step.command,
         actorKind: actor.kind,
@@ -132,22 +178,20 @@ export class GameHistoryRecorder {
             ? step.state
             : undefined,
         resultingState: step.state,
-      });
-      recorded = true;
+      };
+      this.pending.push(move);
+      recordedMoves.push(move);
     }
-    if (recorded) this.setStatus("saving");
+    if (recordedMoves.length > 0) {
+      this.setStatus("saving");
+      this.sendBeaconBatches(recordedMoves);
+    }
     void this.flush();
   }
 
   flushOnPageHide(): void {
     if (this.disposed || this.pending.length === 0) return;
-    const batch = this.pending.slice(0, MAX_BATCH_SIZE);
-    const payload = this.payloadFor(batch);
-    const body = JSON.stringify(payload);
-    this.sendBeacon(
-      SYNC_ENDPOINT,
-      new Blob([body], { type: "application/json" }),
-    );
+    this.sendBeaconBatches(this.pending.slice(0, MAX_BATCH_SIZE));
   }
 
   retryNow(): void {
@@ -198,6 +242,21 @@ export class GameHistoryRecorder {
       latestSequence: latest?.sequence ?? 0,
       moves: batch.map(publicMove),
     };
+  }
+
+  private sendBeaconBatches(moves: PendingMove[]): void {
+    for (let offset = 0; offset < moves.length; offset += MAX_BATCH_SIZE) {
+      const batch = moves.slice(offset, offset + MAX_BATCH_SIZE);
+      const body = JSON.stringify(this.payloadFor(batch));
+      try {
+        this.sendBeacon(
+          SYNC_ENDPOINT,
+          new Blob([body], { type: "application/json" }),
+        );
+      } catch {
+        // The acknowledged XHR queue remains authoritative for sync status.
+      }
+    }
   }
 
   private async flush(): Promise<void> {
