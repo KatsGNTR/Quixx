@@ -84,7 +84,10 @@ function hasValidPlayerRows(value: unknown): boolean {
 export function isGameState(value: unknown): value is GameState {
   if (
     !isRecord(value) ||
-    (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
+    (value.version !== 1 &&
+      value.version !== 2 &&
+      value.version !== 3 &&
+      value.version !== 4) ||
     !Array.isArray(value.players)
   ) {
     return false;
@@ -155,40 +158,69 @@ export function isGameState(value: unknown): value is GameState {
   });
   if (!hasValidDice) return false;
 
-  const reference = value.shadowReference;
-  if (reference === undefined) return true;
+  const parallelReference = value.shadowReference;
+  const seatReference = value.seatShadow;
+  if (parallelReference !== undefined) {
+    if (
+      value.version !== 3 ||
+      seatReference !== undefined ||
+      !isRecord(parallelReference) ||
+      parallelReference.strategy !== "race-to-lock" ||
+      !isBoundedString(parallelReference.playerId, 64) ||
+      !isRecord(parallelReference.state) ||
+      parallelReference.state.version !== 2 ||
+      !isGameState(parallelReference.state)
+    ) {
+      return false;
+    }
+
+    const shadowState = parallelReference.state;
+    const outerPlayer = players.find(
+      (candidate) =>
+        isRecord(candidate) && candidate.id === parallelReference.playerId,
+    );
+    const shadowPlayer = shadowState.players.find(
+      (candidate) => candidate.id === parallelReference.playerId,
+    );
+    return (
+      isRecord(outerPlayer) &&
+      outerPlayer.kind === "human" &&
+      shadowPlayer?.kind === "bot" &&
+      shadowPlayer.difficulty === "expert" &&
+      shadowPlayer.botStrategy === "race-to-lock" &&
+      players.length === shadowState.players.length &&
+      players.every(
+        (candidate, index) =>
+          isRecord(candidate) &&
+          candidate.id === shadowState.players[index]?.id,
+      )
+    );
+  }
+
+  if (seatReference === undefined) return true;
   if (
-    value.version !== 3 ||
-    !isRecord(reference) ||
-    reference.strategy !== "race-to-lock" ||
-    !isBoundedString(reference.playerId, 64) ||
-    !isRecord(reference.state) ||
-    reference.state.version !== 2 ||
-    !isGameState(reference.state)
+    value.version !== 4 ||
+    !isRecord(seatReference) ||
+    seatReference.strategy !== "race-to-lock" ||
+    !isBoundedString(seatReference.playerId, 64) ||
+    typeof seatReference.activeMarkedThisTurn !== "boolean" ||
+    typeof seatReference.finished !== "boolean" ||
+    !isRecord(seatReference.player) ||
+    seatReference.player.id !== seatReference.playerId ||
+    seatReference.player.name !== "Race shadow" ||
+    seatReference.player.kind !== "bot" ||
+    seatReference.player.difficulty !== "expert" ||
+    seatReference.player.botStrategy !== "race-to-lock" ||
+    !isIntegerBetween(seatReference.player.penalties, 0, 4) ||
+    !hasValidPlayerRows(seatReference.player.rows)
   ) {
     return false;
   }
-
-  const shadowState = reference.state;
   const outerPlayer = players.find(
-    (candidate) => isRecord(candidate) && candidate.id === reference.playerId,
+    (candidate) =>
+      isRecord(candidate) && candidate.id === seatReference.playerId,
   );
-  const shadowPlayer = shadowState.players.find(
-    (candidate) => candidate.id === reference.playerId,
-  );
-  return (
-    isRecord(outerPlayer) &&
-    outerPlayer.kind === "human" &&
-    shadowPlayer?.kind === "bot" &&
-    shadowPlayer.difficulty === "expert" &&
-    shadowPlayer.botStrategy === "race-to-lock" &&
-    players.length === shadowState.players.length &&
-    players.every(
-      (candidate, index) =>
-        isRecord(candidate) &&
-        candidate.id === shadowState.players[index]?.id,
-    )
-  );
+  return isRecord(outerPlayer) && outerPlayer.kind === "human";
 }
 
 function samePlayers(left: GameState, right: GameState): boolean {
@@ -204,11 +236,21 @@ function sameStateVersion(left: GameState, right: GameState): boolean {
 
 function sameShadowContract(left: GameState, right: GameState): boolean {
   if (!left.shadowReference || !right.shadowReference) {
-    return left.shadowReference === undefined && right.shadowReference === undefined;
+    if (left.shadowReference !== undefined || right.shadowReference !== undefined) {
+      return false;
+    }
+  } else if (
+    left.shadowReference.playerId !== right.shadowReference.playerId ||
+    left.shadowReference.strategy !== right.shadowReference.strategy
+  ) {
+    return false;
+  }
+  if (!left.seatShadow || !right.seatShadow) {
+    return left.seatShadow === undefined && right.seatShadow === undefined;
   }
   return (
-    left.shadowReference.playerId === right.shadowReference.playerId &&
-    left.shadowReference.strategy === right.shadowReference.strategy
+    left.seatShadow.playerId === right.seatShadow.playerId &&
+    left.seatShadow.strategy === right.seatShadow.strategy
   );
 }
 
@@ -242,9 +284,14 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
     (value.mode === "trainer" &&
       value.initialState.version === 3 &&
       !value.initialState.shadowReference) ||
+    (value.mode === "trainer" &&
+      value.initialState.version === 4 &&
+      !value.initialState.seatShadow) ||
     (value.mode === "local" &&
       (value.initialState.shadowReference !== undefined ||
-        value.latestState.shadowReference !== undefined))
+        value.latestState.shadowReference !== undefined ||
+        value.initialState.seatShadow !== undefined ||
+        value.latestState.seatShadow !== undefined))
   ) {
     return null;
   }

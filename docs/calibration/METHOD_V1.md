@@ -4,9 +4,9 @@
 
 `human-strength-v1-candidate` is an offline, reproducible historical candidate.
 It is not a published player rating. The live product now shows the explicitly
-versioned and provisional `training-signal-v3`; this v1 method remains frozen
-to legacy unversioned `training-signal-v1` assessments and never mixes in v2
-or v3 Race-referenced move reviews.
+versioned and provisional `training-signal-v4`; this v1 method remains frozen
+to legacy unversioned `training-signal-v1` assessments and never mixes in v2,
+v3, or v4 Race-referenced move reviews.
 
 The candidate stays disabled until every data gate and evaluation rule in this
 document passes. An insufficient dataset produces a machine-readable

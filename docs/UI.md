@@ -20,15 +20,17 @@ must remain persistable and visible in history metadata.
 
 ## Training signal
 
-- The live analysis is `training-signal-v3`, not an Elo or population rating.
-- In trainer games, run an Expert Race-to-Lock shadow from the same seed in the
-  human's seat. The shadow owns a separate counterfactual table and never
-  changes the live game.
-- Divide the viewed human's current score by the shadow player's current score.
-  Do not cap the percentage at 100%.
-- If the live game ends before the counterfactual game, finish the all-bot
-  shadow before presenting the final comparison.
-- Show both underlying point values so the ratio remains understandable.
+- The live analysis is `training-signal-v4`, not an Elo or population rating.
+- In trainer games, run an Expert Race-to-Lock Seat Shadow on the exact live
+  game timeline. It receives the same dice, opponent actions, shared locks,
+  active-seat opportunities, and game end while keeping a private score sheet.
+- Never re-simulate opponent decisions or let a shadow mark, lock, penalty, or
+  terminal condition change the live table.
+- Divide the viewed human's current score by the Seat Shadow's current score.
+  Do not cap the percentage at 100%; show the signed point difference alongside
+  the percentage and both underlying point values.
+- Freeze a Seat Shadow that reaches its own terminal condition first;
+  otherwise finalize it with the live game.
 - When there is no trainer shadow or its score is not positive, show
   a neutral unavailable/collecting state instead of inventing a denominator.
 - Use Race-to-Lock for the separate last-decision review as well.

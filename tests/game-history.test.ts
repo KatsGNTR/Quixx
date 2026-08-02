@@ -11,10 +11,31 @@ import {
   type GameHistorySyncStatus,
   xhrHistoryFetch,
 } from "../lib/game-history-client.ts";
-import { applyCommand, createGame } from "../lib/qwixx.ts";
+import { applyCommand, createGame, type GameState } from "../lib/qwixx.ts";
 
 const gameId = "d58e59e2-7236-4c64-9c9d-9cc9d608f4ad";
 const writeToken = "0123456789abcdefghijklmnopqrstuvwxyz_ABCDxyz";
+
+function legacyParallelGame(seed: number): GameState {
+  const state = createGame({ humanCount: 1, botCount: 1, seed });
+  const shadowState = createGame({ humanCount: 1, botCount: 1, seed });
+  state.version = 3;
+  shadowState.version = 2;
+  delete state.seatShadow;
+  delete shadowState.seatShadow;
+  const shadowPlayer = shadowState.players[0];
+  shadowPlayer.name = "Race shadow";
+  shadowPlayer.kind = "bot";
+  shadowPlayer.difficulty = "expert";
+  shadowPlayer.botStrategy = "race-to-lock";
+  shadowState.events = [{ id: 1, text: "Race shadow starts as the active player." }];
+  state.shadowReference = {
+    playerId: "human-1",
+    strategy: "race-to-lock",
+    state: shadowState,
+  };
+  return state;
+}
 
 async function waitFor(predicate: () => boolean): Promise<void> {
   for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -451,7 +472,7 @@ test("local multiplayer moves validate with sequence and actor metadata", () => 
   assert.equal(payload.moves[0].command.type, "roll");
 });
 
-test("trainer moves validate with a deterministic Race shadow", () => {
+test("trainer moves validate with a deterministic Race seat shadow", () => {
   const initial = createGame({ humanCount: 1, botCount: 1, seed: 224 });
   const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
   const payload = parseGameSyncPayload({
@@ -474,17 +495,15 @@ test("trainer moves validate with a deterministic Race shadow", () => {
     ],
   });
 
-  assert.ok(payload?.initialState.shadowReference);
-  assert.deepEqual(
-    payload.latestState.shadowReference?.state.dice,
-    payload.latestState.dice,
-  );
+  assert.ok(payload?.initialState.seatShadow);
+  assert.equal(payload.latestState.seatShadow?.player.kind, "bot");
+  assert.equal(payload.latestState.shadowReference, undefined);
 });
 
-test("sync validation rejects a forged Race shadow policy", () => {
+test("sync validation rejects a forged Race seat-shadow policy", () => {
   const initial = createGame({ humanCount: 1, botCount: 1, seed: 226 });
   const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
-  latest.shadowReference!.state.players[0].botStrategy = "heuristic-v2";
+  latest.seatShadow!.player.botStrategy = "heuristic-v2";
 
   assert.equal(
     parseGameSyncPayload({
@@ -507,6 +526,33 @@ test("sync validation rejects a forged Race shadow policy", () => {
       ],
     }),
     null,
+  );
+});
+
+test("sync validation continues to accept historical v3 parallel shadows", () => {
+  const initial = legacyParallelGame(228);
+  const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
+
+  assert.ok(
+    parseGameSyncPayload({
+      gameId,
+      writeToken,
+      mode: "trainer",
+      startedAt: "2026-08-01T12:00:00.000Z",
+      initialState: initial,
+      latestState: latest,
+      latestSequence: 1,
+      moves: [
+        {
+          sequence: 1,
+          command: { type: "roll", playerId: "human-1" },
+          actorKind: "human",
+          phase: "roll",
+          roundNumber: 1,
+          clientCreatedAt: "2026-08-01T12:00:01.000Z",
+        },
+      ],
+    }),
   );
 });
 

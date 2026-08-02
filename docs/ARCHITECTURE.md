@@ -59,24 +59,30 @@ Browser policy comparisons must preserve seed reporting and seat balance. The
 Python simulator currently uses the original score-and-gap baseline and must
 not be described as an exact implementation of current TypeScript policies.
 
-The provisional live `training-signal-v3` is deliberately simpler than a
-calibration model. A trainer game owns a parallel state initialized from the
-same seed and seats, with the human replaced by an Expert Race-to-Lock bot.
-Every accepted live command advances one command in that counterfactual game;
-its bots choose independently and it never mutates the live table. The signal
-divides the human's current score by the shadow player's current score, exposes
-both values, remains unavailable without a positive shadow denominator, and is
-not capped. When the live game ends first, the all-bot shadow finishes its own
-game before the final comparison. Last-decision review also ranks options with
-Race-to-Lock.
+The provisional live `training-signal-v4` is deliberately simpler than a
+calibration model. A trainer game owns a fixed-table Seat Shadow: an Expert
+Race-to-Lock player state occupying the human's seat without a second table.
+Every accepted live human decision gives the shadow the same phase, dice,
+opponent state, shared row locks, and active-seat context. Race-to-Lock chooses
+independently on its private score sheet. Opponent commands never advance a
+second bot simulation; their real effects remain part of the authoritative
+live timeline. Shadow marks, locks, and penalties never mutate that timeline.
 
-New games therefore use `GameState.version = 3`; their embedded shadow state
-uses the stable version-2 engine without nesting another shadow. Replay accepts
-versions 1, 2, and 3 with version-specific behavior. Version 1 retains the
+The signal divides the human's current score by the Seat Shadow's current
+score, exposes both values and their point difference, remains unavailable
+without a positive shadow denominator, and is not capped. If the private sheet
+reaches a terminal condition first it is frozen; otherwise the live game end
+finalizes it. Last-decision review also ranks options with Race-to-Lock.
+
+New games therefore use `GameState.version = 4` and store only the private
+Seat-Shadow player state plus its active-turn and terminal flags. Replay accepts
+versions 1 through 4 with version-specific behavior. Version 1 retains the
 original heuristic assessment shape, version 2 retains the direct real-bot
 score comparison and Race move-review metadata, and version 3 deterministically
-reconstructs the parallel shadow. Initial, latest, and snapshot states in one
-sync payload must all declare the same outer version.
+reconstructs its historical full parallel table. Version 4 reconstructs the
+fixed-table Seat Shadow from the authoritative live command stream. Initial,
+latest, and snapshot states in one sync payload must all declare the same outer
+version.
 
 `python/src/qwixx_sim/calibration.py` is a separate offline AP-05 analysis
 boundary. It consumes only the declared privacy-safe JSONL schema, keeps whole

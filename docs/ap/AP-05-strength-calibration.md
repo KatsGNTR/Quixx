@@ -16,9 +16,10 @@ publication gates, so no calibration model is fitted or published.
 
 ## Context
 
-The current `training-signal-v3` result is provisional. It is a transparent
-current-score ratio against a parallel Expert Race-to-Lock shadow occupying the
-human's seat, not an Elo rating, and must not be presented as one. Bot policy
+The current `training-signal-v4` result is provisional. It is a transparent
+current-score ratio against an Expert Race-to-Lock Seat Shadow using the
+human's exact live-game timeline and a private score sheet, not an Elo rating,
+and must not be presented as one. Bot policy
 difficulty and measured human-game strength are separate concepts: changing a
 bot can change the benchmark without changing the meaning of the player's
 historical performance.
@@ -129,15 +130,18 @@ insufficient evidence.
   retained as the frozen input contract for `human-strength-v1-candidate`.
 - `training-signal-v2` is retained as the version-2 historical direct-opponent
   comparison and is no longer the live product fallback.
-- `training-signal-v3` shows the uncapped human-score to parallel Race-shadow
-  score ratio plus both point values, and withholds the ratio without a positive
-  shadow denominator.
+- `training-signal-v3` is retained as the version-3 historical full-table
+  counterfactual and is no longer the live product fallback.
+- `training-signal-v4` shows the uncapped human-score to fixed-table Race
+  Seat-Shadow score ratio, both point values, and their signed difference. It
+  withholds the ratio without a positive shadow denominator.
 - Human move review now ranks choices with Race-to-Lock and writes explicit
   `referenceStrategy` and `signalVersion` metadata. The v1 extraction excludes
   those v2 entries instead of mixing incompatible references.
-- New games use outer game-state version 3 and embed a non-recursive version-2
-  counterfactual table initialized from the same seed and seats. Version-1 and
-  version-2 replay retain their historical semantics.
+- New games use game-state version 4 and store a compact private Seat-Shadow
+  player state. The live command stream supplies identical dice, opponent
+  actions, shared locks, and game end without re-simulating a second table.
+  Version-1 through version-3 replay retain their historical semantics.
 - Trainer setup independently selects one, two, or three bots plus agent
   difficulty. The engine already bounds games to four total players, and the
   existing `bot_count` history field needs no migration.
@@ -161,6 +165,9 @@ insufficient evidence.
 - Production version 23 corrects the reference to a deterministic Race shadow,
   adds game-state version 3, and retains version-1/version-2 replay without a
   database schema migration.
+- Production version 24 replaces that full-table counterfactual with the
+  fixed-table Race Seat Shadow, adds game-state version 4, and retains
+  version-1 through version-3 replay without a database schema migration.
 
 The publication gate is 300 eligible trainer games, 30 account groups, 60
 held-out games, and 30 games in each of the nine supported slices. Even after
