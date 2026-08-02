@@ -13,6 +13,7 @@ import {
   playerScore,
   previewColorOptions,
   serializeGame,
+  strengthEstimate,
 } from "../lib/qwixx.ts";
 import { seatBalancedStrategies } from "../scripts/benchmark-constellations.ts";
 
@@ -183,6 +184,22 @@ test("trainer bots default to Race-to-Lock", () => {
     game.players.filter((player) => player.kind === "bot").map((player) => player.botStrategy),
     ["race-to-lock", "race-to-lock"],
   );
+});
+
+test("trainer supports one to three selectable bots", () => {
+  for (const botCount of [1, 2, 3]) {
+    const game = createGame({ humanCount: 1, botCount, seed: 104 + botCount });
+    assert.equal(game.players.filter((player) => player.kind === "human").length, 1);
+    assert.equal(game.players.filter((player) => player.kind === "bot").length, botCount);
+  }
+});
+
+test("the provisional strength signal is explicitly versioned", () => {
+  const game = createGame({ humanCount: 1, botCount: 1, seed: 108 });
+  const signal = strengthEstimate(game, "human-1");
+  assert.equal(signal.version, "training-signal-v1");
+  assert.equal(signal.decisions, 0);
+  assert.equal(signal.confidence, 0);
 });
 
 test("bot advancement exposes every applied command for durable game logs", () => {

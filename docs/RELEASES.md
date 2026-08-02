@@ -20,11 +20,12 @@ included.
 | 15 | `prod-sites-v15` | `0000_smooth_sheva_callister.sql` | AP-02 CI, controlled failure, recovery drill, health queries, log audit, and production build | Superseded, rollback candidate |
 | 16 | `prod-sites-v16` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql` | AP-03 recorder tests, sync visibility, isolated migration/maintenance drill, lifecycle health queries, and production build | Superseded, rollback candidate |
 | 17 | `prod-sites-v17` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-04 owner isolation, cursor pagination, deterministic replay, export/deletion tests, isolated migration verification, and production smoke | Superseded, rollback candidate |
-| 18 | `prod-sites-v18` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Delayed-save recovery test, responsive action-bar QA at 1280/1024/800/720/390/360 pixels, production sync-log review, and Neon health query | Current |
+| 18 | `prod-sites-v18` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Delayed-save recovery test, responsive action-bar QA at 1280/1024/800/720/390/360 pixels, production sync-log review, and Neon health query | Superseded, rollback candidate |
+| 19 | `prod-sites-v19` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-05 calibration foundation, selectable one-to-three-bot trainer setup, full TypeScript/Python tests, production artifact smoke, and Neon aggregate gate review | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-version 17 retains the immediately preceding production source and archive and
-is the rollback candidate for version 18.
+version 18 retains the immediately preceding production source and archive and
+is the rollback candidate for version 19.
 
 ## Recording a release
 

@@ -14,6 +14,21 @@ game. It currently contains:
 - action, player overview, strength estimate, and recent-log cards;
 - end-game, rules, and new-game dialogs.
 
+Trainer setup offers one human against one, two, or three bots. Bot count and
+agent strength are independent controls, and every selected trainer composition
+must remain persistable and visible in history metadata.
+
+## Training signal
+
+- The live analysis is `training-signal-v1`, not an Elo or population rating.
+- With no assessed decision, show a neutral collecting state rather than a
+  decorative midpoint number.
+- Show decision quality only after evidence exists and describe the 24-decision
+  bar as in-game evidence, not statistical confidence.
+- Keep the provisional and signal-version labels visible.
+- `human-strength-v1-candidate` remains offline and must not replace the live
+  signal until the AP-05 data and evaluation gates pass.
+
 ### iPad table mode
 
 The dedicated full-screen table is for two to four local human players. It

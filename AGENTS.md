@@ -24,11 +24,13 @@ Before cross-cutting work, read:
 - Keep the deterministic game engine independent of React, browser APIs, and
   transport code.
 - Human-involved trainer and local games must remain persistable.
+- Trainer setup supports one human against one, two, or three bots.
 - `race-to-lock` remains the trainer default.
 - `heuristic-v2` remains the move-quality assessment reference unless
   reproducible, seat-balanced evidence justifies a deliberate change.
-- Treat the strength estimate as provisional until it has been calibrated
-  against sufficient human-game data.
+- `training-signal-v1` is explicitly provisional and is not a population
+  rating. Do not publish `human-strength-v1-candidate` until every AP-05 data
+  and evaluation gate passes.
 
 ## UI contract
 
@@ -81,15 +83,15 @@ Before cross-cutting work, read:
 
 ## Current operational state
 
-Last verified: 2026-08-01.
+Last verified: 2026-08-02.
 
 - Authoritative GitHub repository: `https://github.com/KatsGNTR/Quixx.git`,
   default branch `main`, public visibility.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 18, recorded by tag
-  `prod-sites-v18`.
+- Current saved Sites release: version 19, recorded by tag
+  `prod-sites-v19`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force

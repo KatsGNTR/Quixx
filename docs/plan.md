@@ -4,7 +4,7 @@ This document is the single overview for future work and accepted decisions.
 Detailed scope, acceptance criteria, and verification live in one file per work
 package under `docs/ap/`.
 
-Last consolidated: 2026-08-01.
+Last consolidated: 2026-08-02.
 
 ## Current baseline
 
@@ -16,6 +16,7 @@ The following foundation is complete:
 - deterministic and serializable TypeScript engine;
 - three selectable bot policies and reproducible benchmarks;
 - provisional in-game strength feedback;
+- selectable trainer composition with one to three bots;
 - responsive browser layout with a compact action/player rail and secondary
   analysis row;
 - high-throughput Python simulator;
@@ -37,11 +38,11 @@ The following foundation is complete:
 | 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Complete | Current production release |
 | 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Complete | AP-02 operational baseline |
 | 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Complete | AP-03 lifecycle rules |
-| 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | Planned | Sufficient completed human games |
+| 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | In progress — data gate | Sufficient completed trainer games and accounts |
 | 6 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
 
-AP-01 through AP-04 are complete. AP-05 is the recommended next package once
-the completed-game sample is large enough for defensible calibration work.
+AP-01 through AP-04 are complete. AP-05 now has its reproducible analysis and
+product foundation, but publication remains blocked by the declared data gate.
 
 ## Dependency view
 
@@ -320,6 +321,29 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   successful response.
 - Reason: `Save unavailable` implied permanent data loss even when a request had
   already reached production or was still recoverable through idempotent retry.
+
+### D-027 — Trainer bot count is a first-class cohort control
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: Trainer setup supports one human against one, two, or three bots.
+  Bot count and difficulty are selected independently and remain recorded in
+  the existing session metadata.
+- Reason: Players need control over table pressure, while AP-05 must measure
+  bot-count and difficulty cohorts rather than treating them as equivalent.
+
+### D-028 — Human calibration fails closed behind an evidence gate
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: Keep `training-signal-v1` provisional. Fit
+  `human-strength-v1-candidate` only with at least 300 eligible completed
+  trainer games, 30 account groups, 60 held-out games, and 30 games in every
+  bot-count/difficulty slice. Hold out the latest 20% of accounts by first game,
+  compare ridge regression with a mean baseline, and require a wholly positive
+  95% MAE-improvement interval before publication review.
+- Reason: The current single-account dataset cannot support population claims;
+  an explicit no-model result is safer than false precision.
 
 ## Planning rules
 

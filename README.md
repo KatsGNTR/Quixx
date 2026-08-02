@@ -11,7 +11,7 @@ Python simulator.
 
 ## Current status
 
-As of 2026-08-01, the application is deployed on OpenAI Sites and production
+As of 2026-08-02, the application is deployed on OpenAI Sites and production
 game persistence is active on Neon Postgres. Trainer and local multiplayer
 games that contain at least one human are saved incrementally from their first
 accepted command. A compact status shows whether history is waiting, saving,
@@ -34,9 +34,9 @@ management token is included in the browser bundle or repository.
 
 ### Browser trainer
 
-- One human versus two configurable bots.
+- One human versus one, two, or three configurable bots.
 - Standard Qwixx scoring, penalties, row locking, and end-game behavior.
-- Legal-move guidance and a provisional strength estimate.
+- Legal-move guidance and the explicitly provisional `training-signal-v1`.
 - Bot policies `heuristic-v1`, `heuristic-v2`, and `race-to-lock`.
 - `race-to-lock` is the trainer default; `heuristic-v2` is the current
   move-quality reference.
@@ -141,6 +141,9 @@ npm run benchmark:constellations -- --games=2000 --seed=12587351
 - A persisted game is not resumed from the database after a reload.
 - Account-level bulk export is not implemented; export is currently per game.
 - The strength value is a training signal, not a population-calibrated Elo.
+- AP-05 calibration is implemented as a reproducible candidate pipeline but is
+  publication-gated until the declared completed-game and account thresholds
+  are met.
 - Online rooms are not implemented.
 
 Qwixx is a trademark of its respective owner. This independent implementation

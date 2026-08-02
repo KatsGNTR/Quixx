@@ -161,6 +161,7 @@ function NewGameDialog({
 }) {
   const [mode, setMode] = useState<"training" | "local">("training");
   const [humans, setHumans] = useState(2);
+  const [bots, setBots] = useState(2);
   const [difficulty, setDifficulty] = useState<Difficulty>("standard");
   const [names, setNames] = useState(["", "", "", ""]);
   const visibleHumans = mode === "training" ? 1 : humans;
@@ -182,7 +183,7 @@ function NewGameDialog({
         <div className="segmented" aria-label="Game mode">
           <button className={mode === "training" ? "active" : ""} onClick={() => setMode("training")}>
             Training
-            <small>1 human · agents</small>
+            <small>1 human · {bots} {bots === 1 ? "agent" : "agents"}</small>
           </button>
           <button className={mode === "local" ? "active" : ""} onClick={() => setMode("local")}>
             iPad table
@@ -190,14 +191,24 @@ function NewGameDialog({
           </button>
         </div>
         {mode === "training" ? (
-          <label className="field">
-            Agent strength
-            <select value={difficulty} onChange={(event) => setDifficulty(event.target.value as Difficulty)}>
-              <option value="beginner">Beginner</option>
-              <option value="standard">Standard</option>
-              <option value="expert">Expert</option>
-            </select>
-          </label>
+          <div className="setup-fields">
+            <label className="field">
+              Opponents
+              <select value={bots} onChange={(event) => setBots(Number(event.target.value))}>
+                <option value={1}>1 bot</option>
+                <option value={2}>2 bots</option>
+                <option value={3}>3 bots</option>
+              </select>
+            </label>
+            <label className="field">
+              Agent strength
+              <select value={difficulty} onChange={(event) => setDifficulty(event.target.value as Difficulty)}>
+                <option value="beginner">Beginner</option>
+                <option value="standard">Standard</option>
+                <option value="expert">Expert</option>
+              </select>
+            </label>
+          </div>
         ) : (
           <label className="field">
             Human players
@@ -233,7 +244,7 @@ function NewGameDialog({
         </div>
         <button
           className="primary-button"
-          onClick={() => onStart(mode === "training" ? 1 : humans, mode === "training" ? 2 : 0, difficulty, names.slice(0, visibleHumans), mode === "local")}
+          onClick={() => onStart(mode === "training" ? 1 : humans, mode === "training" ? bots : 0, difficulty, names.slice(0, visibleHumans), mode === "local")}
         >
           {mode === "local" ? "Start iPad table" : "Start game"}
         </button>
@@ -965,10 +976,10 @@ export default function GameClient() {
 
         <aside className="secondary-panel" aria-label="Analysis and activity">
           <section className="strength-card">
-            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Strength estimate</h3></div><span className="provisional">Provisional</span></div>
-            <div className="rating-line"><strong>{assessment.rating.toLocaleString()}</strong><div><span>{Math.round(assessment.quality * 100)}%</span><small>move quality</small></div></div>
-            <div className="confidence-bar"><i style={{ width: `${Math.max(8, assessment.confidence * 100)}%` }} /></div>
-            <div className="confidence-copy"><span>{assessment.decisions} decisions</span><span>{Math.round(assessment.confidence * 100)}% confidence</span></div>
+            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Training signal</h3></div><span className="provisional">Provisional · Signal v1</span></div>
+            <div className="rating-line"><strong>{assessment.decisions > 0 ? `${Math.round(assessment.quality * 100)}%` : "—"}</strong><div><span>{assessment.decisions < 8 ? "Collecting" : assessment.quality >= 0.85 ? "Strong" : assessment.quality >= 0.7 ? "Solid" : "Developing"}</span><small>decision signal</small></div></div>
+            <div className="confidence-bar"><i style={{ width: `${assessment.confidence * 100}%` }} /></div>
+            <div className="confidence-copy"><span>{assessment.decisions} decisions</span><span>{Math.round(assessment.confidence * 100)}% in-game evidence</span></div>
             {lastAssessment && (
               <div className={`move-review ${lastAssessment.quality < 0.55 ? "warning" : ""}`}>
                 <span>Last decision</span>
@@ -976,7 +987,7 @@ export default function GameClient() {
                 <small>{lastAssessment.chosen === lastAssessment.best ? `Best: ${lastAssessment.best}` : `Played ${lastAssessment.chosen} · best ${lastAssessment.best}`}</small>
               </div>
             )}
-            <p className="method-note">Based on decision quality versus the built-in expert policy. Confidence grows over 24 decisions.</p>
+            <p className="method-note">Signal v1 compares decisions with heuristic-v2. It is not a population rating; 24 decisions fill the in-game evidence bar.</p>
           </section>
 
           <section className="activity-card">

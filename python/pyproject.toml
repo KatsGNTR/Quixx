@@ -12,6 +12,7 @@ dependencies = ["numpy>=1.24"]
 
 [project.scripts]
 qwixx-sim = "qwixx_sim.__main__:main"
+qwixx-calibrate = "qwixx_sim.calibration:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/qwixx_sim"]

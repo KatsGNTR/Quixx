@@ -60,3 +60,13 @@ test("renders a non-blocking game-history status", async () => {
   assert.match(html, /History starts after the first move/);
   assert.match(html, /role="status"/);
 });
+
+test("renders the versioned provisional training signal without a fake rating", async () => {
+  const html = await renderRootHtml();
+  assert.match(html, /Training signal/);
+  assert.match(html, /Provisional · Signal v1/);
+  assert.match(html, /decision signal/);
+  assert.match(html, /in-game evidence/);
+  assert.match(html, /width:0%/);
+  assert.doesNotMatch(html, />1,175</);
+});

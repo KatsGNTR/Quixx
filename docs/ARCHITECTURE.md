@@ -59,6 +59,12 @@ Browser policy comparisons must preserve seed reporting and seat balance. The
 Python simulator currently uses the original score-and-gap baseline and must
 not be described as an exact implementation of current TypeScript policies.
 
+`python/src/qwixx_sim/calibration.py` is a separate offline AP-05 analysis
+boundary. It consumes only the declared privacy-safe JSONL schema, keeps whole
+account groups on one side of a forward-time validation split, compares a mean
+baseline with a versioned ridge candidate, and fails closed when the evidence
+gate is not met. It never runs in the production request path.
+
 ## History pipeline
 
 `lib/game-history-client.ts` owns browser-side recording:
