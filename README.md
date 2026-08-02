@@ -54,6 +54,8 @@ management token is included in the browser bundle or repository.
 - Ordered human and bot commands.
 - A snapshot at sequence zero, every 16 commands, and game completion.
 - No database row until the first accepted command.
+- Starting another game retires the previous recorder only after every pending
+  ordered batch has drained; page-exit beacon delivery is fallback only.
 - Automated abandoned-session and 24-month completed-game retention.
 - Final scores, winners, crosses, penalties, locks, rounds, and assessment
   counts.

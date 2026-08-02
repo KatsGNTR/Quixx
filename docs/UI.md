@@ -49,6 +49,8 @@ accepted dimensions or dice geometry.
   failures while bounded retries continue.
 - Retry pending writes immediately when the browser comes back online or the
   page becomes visible; a successful retry must restore the saved state.
+- Starting a new game resets the visible indicator for the new session while
+  the previous recorder finishes all pending batches in the background.
 - Never expose credentials, response bodies, status codes, or database detail.
 - Use text plus color so the state remains understandable without color alone.
 

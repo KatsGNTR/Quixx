@@ -91,6 +91,7 @@ export class GameHistoryRecorder {
   private retryTimer: RetryTimer | null = null;
   private status: GameHistorySyncStatus = "waiting";
   private disposed = false;
+  private retireWhenDrained = false;
 
   constructor(
     initialState: GameState,
@@ -159,6 +160,20 @@ export class GameHistoryRecorder {
     void this.flush();
   }
 
+  retire(): void {
+    if (this.disposed) return;
+    this.retireWhenDrained = true;
+    if (this.retryTimer) {
+      this.cancelRetry(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (this.pending.length === 0 && !this.inFlight) {
+      this.dispose();
+      return;
+    }
+    void this.flush();
+  }
+
   dispose(): void {
     this.disposed = true;
     if (this.retryTimer) {
@@ -200,7 +215,6 @@ export class GameHistoryRecorder {
         headers: { "content-type": "application/json" },
         body: JSON.stringify(this.payloadFor(batch)),
         credentials: "same-origin",
-        keepalive: true,
       });
       if (!response.ok) throw new Error(`Game history sync returned ${response.status}`);
 
@@ -230,6 +244,13 @@ export class GameHistoryRecorder {
 
     if (!this.disposed && this.pending.length > 0 && !this.retryTimer) {
       queueMicrotask(() => void this.flush());
+    } else if (
+      this.retireWhenDrained &&
+      !this.disposed &&
+      this.pending.length === 0 &&
+      !this.inFlight
+    ) {
+      this.dispose();
     }
   }
 

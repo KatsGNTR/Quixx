@@ -75,6 +75,75 @@ test("recorder waits for the first command and preserves the initial state", asy
   assert.deepEqual(statuses, ["saving", "saved"]);
 });
 
+test("regular sync does not use the browser page-exit keepalive channel", async () => {
+  const initial = createGame({ humanCount: 1, botCount: 2, seed: 214 });
+  const command = { type: "roll" as const, playerId: "human-1" };
+  let requestInit: RequestInit | undefined;
+  const recorder = new GameHistoryRecorder(initial, "trainer", {
+    fetcher: async (_input, init) => {
+      requestInit = init;
+      return Response.json({ saved: true });
+    },
+  });
+
+  recorder.record([
+    {
+      command,
+      beforePhase: initial.phase,
+      beforeRound: initial.round,
+      state: applyCommand(initial, command),
+    },
+  ]);
+  await waitFor(() => recorder.getStatus() === "saved");
+
+  assert.equal(requestInit?.keepalive, undefined);
+});
+
+test("a retired recorder drains every ordered batch before disposal", async () => {
+  const initial = createGame({ humanCount: 1, botCount: 2, seed: 216 });
+  const payloads: GameSyncPayload[] = [];
+  let releaseFirstRequest: (() => void) | null = null;
+  const firstRequestBlocked = new Promise<void>((resolve) => {
+    releaseFirstRequest = resolve;
+  });
+  const recorder = new GameHistoryRecorder(initial, "trainer", {
+    fetcher: async (_input, init) => {
+      payloads.push(JSON.parse(String(init?.body)) as GameSyncPayload);
+      if (payloads.length === 1) await firstRequestBlocked;
+      return Response.json({ saved: true });
+    },
+  });
+  const steps = Array.from({ length: 130 }, () => ({
+    command: { type: "roll" as const, playerId: "human-1" },
+    beforePhase: initial.phase,
+    beforeRound: initial.round,
+    state: initial,
+  }));
+
+  recorder.record(steps);
+  await waitFor(() => payloads.length === 1);
+  recorder.retire();
+  assert.ok(releaseFirstRequest);
+  releaseFirstRequest();
+  await waitFor(() => payloads.length === 3);
+
+  assert.deepEqual(
+    payloads.map((payload) => payload.moves.length),
+    [64, 64, 2],
+  );
+  assert.deepEqual(
+    payloads.map((payload) => [
+      payload.moves[0].sequence,
+      payload.moves.at(-1)?.sequence,
+    ]),
+    [
+      [1, 64],
+      [65, 128],
+      [129, 130],
+    ],
+  );
+});
+
 test("page exit does not create an empty session", () => {
   const initial = createGame({ humanCount: 2, botCount: 0, seed: 215 });
   let beaconCount = 0;

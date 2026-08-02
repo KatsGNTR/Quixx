@@ -35,8 +35,8 @@ after reload.
 
 - Use `in_progress` after the first command, `completed` after a terminal
   command, and `abandoned` after the maintenance threshold.
-- Flush pending commands best-effort before a new game replaces the recorder;
-  every new game receives a separate ID, token, and sequence.
+- Retire a recorder only after every pending command batch has drained in the
+  background; every new game receives a separate ID, token, and sequence.
 - Page exit sends only pending commands. Reload starts a new local game and
   does not silently restore history.
 - Allow a matching late write to reactivate an abandoned game before deletion;
@@ -134,6 +134,9 @@ after reload.
   transitions and purge counts.
 - Production version 18 adds the delayed-save recovery hotfix and responsive
   action-bar fit rules without a schema change.
+- Production version 20 removes page-exit `keepalive` from normal fetches and
+  drains retired recorders across every 64-command batch. Regression coverage
+  verifies a 130-command queue as `64 + 64 + 2` after immediate replacement.
 
 ## Dependencies
 
