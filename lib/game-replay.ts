@@ -1,7 +1,7 @@
 import type { HistoryGame } from "./game-history-access.ts";
 import { applyCommand, type GameState } from "./qwixx.ts";
 
-export const REPLAY_STATE_VERSIONS: ReadonlySet<number> = new Set([1, 2]);
+export const REPLAY_STATE_VERSIONS: ReadonlySet<number> = new Set([1, 2, 3]);
 
 export interface PreparedReplay {
   game: HistoryGame;

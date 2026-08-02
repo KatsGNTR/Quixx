@@ -172,11 +172,11 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-012 — Strength is provisional
 
 - Date: 2026-08-01
-- Status: Accepted; implementation updated by D-031
+- Status: Accepted; implementation updated by D-032
 - Decision: Do not describe the current strength value as population-calibrated
   Elo or a stable percentile.
 - Reason: Neither the historical expert-policy decision loss nor the current
-  Race score ratio is fitted to a human population.
+  Race-shadow score ratio is fitted to a human population.
 
 ### D-013 — Documentation structure
 
@@ -286,7 +286,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 
 - Date: 2026-08-01
 - Status: Accepted
-- Decision: Replay supports game-state versions 1 and 2 and re-applies their
+- Decision: Replay supports game-state versions 1, 2, and 3 and re-applies their
   canonical commands through the shared engine with version-specific semantics.
   A snapshot is usable only after matching the authoritative command-derived
   state. Per-game export version 1 contains metadata, initial state, and ordered
@@ -338,7 +338,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-028 — Human calibration fails closed behind an evidence gate
 
 - Date: 2026-08-02
-- Status: Partially superseded by D-031; candidate gates remain accepted
+- Status: Partially superseded by D-032; candidate gates remain accepted
 - Decision: Keep `training-signal-v1` provisional. Fit
   `human-strength-v1-candidate` only with at least 300 eligible completed
   trainer games, 30 account groups, 60 held-out games, and 30 games in every
@@ -379,7 +379,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-031 — Live strength is an uncapped Race-bot score ratio
 
 - Date: 2026-08-02
-- Status: Accepted
+- Status: Superseded by D-032; Race move-review semantics remain accepted
 - Decision: `training-signal-v2` divides the viewed human's current score by
   the mean current score of the Race-to-Lock bots in the same trainer game.
   The percentage is not capped at 100%, both point values are shown, and no
@@ -391,6 +391,24 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   average decision-quality percentage and lets a player visibly outperform the
   reference. Explicit versioning prevents the new Race reference from being
   silently mixed into the historical heuristic-v2 calibration candidate.
+
+### D-032 — Live strength uses a counterfactual Race shadow
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: `training-signal-v3` compares the viewed human's current score with
+  an Expert Race-to-Lock shadow occupying that human's seat in a parallel game.
+  The shadow starts from the same deterministic seed and seat order, keeps the
+  same opponent policies and difficulty, chooses every command independently,
+  and never affects the live table. The displayed ratio is human score divided
+  by shadow score, is uncapped, and remains unavailable until the shadow score
+  is positive. If the live game ends first, the shadow completes before the
+  final comparison. New games use outer state version 3 with a non-recursive
+  version-2 shadow state; replay preserves versions 1 and 2 unchanged.
+- Reason: Comparing with real opponents does not answer how the reference policy
+  would have performed in the player's place. A synchronized counterfactual
+  table provides that direct, reproducible comparison while versioning prevents
+  semantic drift in stored games.
 
 ## Planning rules
 

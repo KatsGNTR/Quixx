@@ -16,11 +16,12 @@ publication gates, so no calibration model is fitted or published.
 
 ## Context
 
-The current `training-signal-v2` result is provisional. It is a transparent
-current-score ratio against Race-to-Lock bots in the same game, not an Elo
-rating, and must not be presented as one. Bot policy difficulty and measured
-human-game strength are separate concepts: changing a bot can change the
-benchmark without changing the meaning of the player's historical performance.
+The current `training-signal-v3` result is provisional. It is a transparent
+current-score ratio against a parallel Expert Race-to-Lock shadow occupying the
+human's seat, not an Elo rating, and must not be presented as one. Bot policy
+difficulty and measured human-game strength are separate concepts: changing a
+bot can change the benchmark without changing the meaning of the player's
+historical performance.
 
 Calibration must avoid data leakage, unstable cohorts, and false precision.
 Every published result needs a model/data version and a fallback for
@@ -126,15 +127,17 @@ insufficient evidence.
 
 - `training-signal-v1` replaced the decorative four-digit live rating and is
   retained as the frozen input contract for `human-strength-v1-candidate`.
-- `training-signal-v2` is the current visibly provisional product fallback. It
-  shows the uncapped human-score to mean Race-bot score ratio plus both point
-  values, and withholds the ratio without a positive Race denominator.
+- `training-signal-v2` is retained as the version-2 historical direct-opponent
+  comparison and is no longer the live product fallback.
+- `training-signal-v3` shows the uncapped human-score to parallel Race-shadow
+  score ratio plus both point values, and withholds the ratio without a positive
+  shadow denominator.
 - Human move review now ranks choices with Race-to-Lock and writes explicit
   `referenceStrategy` and `signalVersion` metadata. The v1 extraction excludes
   those v2 entries instead of mixing incompatible references.
-- New games use game-state version 2 for those semantics. Version-1 replay is
-  retained with the original heuristic reference and exact legacy assessment
-  shape.
+- New games use outer game-state version 3 and embed a non-recursive version-2
+  counterfactual table initialized from the same seed and seats. Version-1 and
+  version-2 replay retain their historical semantics.
 - Trainer setup independently selects one, two, or three bots plus agent
   difficulty. The engine already bounds games to four total players, and the
   existing `bot_count` history field needs no migration.
@@ -155,6 +158,9 @@ insufficient evidence.
   bot count, and offline calibration foundation without a schema migration.
 - Production version 22 ships the Race score comparison, game-state version 2,
   and backward-compatible version-1 replay without a database schema migration.
+- Production version 23 corrects the reference to a deterministic Race shadow,
+  adds game-state version 3, and retains version-1/version-2 replay without a
+  database schema migration.
 
 The publication gate is 300 eligible trainer games, 30 account groups, 60
 held-out games, and 30 games in each of the nine supported slices. Even after

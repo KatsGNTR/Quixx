@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const developmentPreviewMeta =
-  /<meta(?=[^>]*\bname=["']codex-preview["'])(?=[^>]*\bcontent=["']development["'])[^>]*>/i;
-
 async function renderRootHtml() {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
@@ -32,8 +29,11 @@ async function renderRootHtml() {
   return response.text();
 }
 
-test("renders development preview metadata", async () => {
-  assert.match(await renderRootHtml(), developmentPreviewMeta);
+test("renders production social preview metadata", async () => {
+  const html = await renderRootHtml();
+  assert.match(html, /property="og:image" content="https:\/\/qwixx-strength-lab\.sora-mastery\.chatgpt\.site\/og\.png"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.doesNotMatch(html, /codex-preview/);
 });
 
 test("renders desktop support cards in semantic reading order", async () => {
@@ -61,12 +61,13 @@ test("renders a non-blocking game-history status", async () => {
   assert.match(html, /role="status"/);
 });
 
-test("renders the versioned provisional Race score comparison", async () => {
+test("renders the versioned provisional Race shadow comparison", async () => {
   const html = await renderRootHtml();
-  assert.match(html, /Race comparison/);
-  assert.match(html, /Provisional · Signal v2/);
+  assert.match(html, /Shadow comparison/);
+  assert.match(html, /Provisional · Signal v3/);
   assert.match(html, /score ratio/);
-  assert.match(html, /Race avg\. \(2\)/);
-  assert.match(html, /can exceed 100%/);
+  assert.match(html, /Race shadow/);
+  assert.match(html, /same seed in your seat/);
+  assert.match(html, /ratio can exceed 100%/);
   assert.doesNotMatch(html, />1,175</);
 });
