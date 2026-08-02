@@ -195,25 +195,26 @@ test("trainer supports one to three selectable bots", () => {
   }
 });
 
-test("the provisional Race shadow signal is explicitly versioned", () => {
+test("the provisional Race seat-shadow signal is explicitly versioned", () => {
   const game = createGame({ humanCount: 1, botCount: 1, seed: 108 });
   const signal = strengthEstimate(game, "human-1");
-  assert.equal(game.version, 3);
-  assert.equal(game.shadowReference?.state.version, 2);
-  assert.equal(game.shadowReference?.state.players[0].kind, "bot");
-  assert.equal(game.shadowReference?.state.players[0].botStrategy, "race-to-lock");
-  assert.equal(game.shadowReference?.state.shadowReference, undefined);
+  assert.equal(game.version, 4);
+  assert.equal(game.shadowReference, undefined);
+  assert.equal(game.seatShadow?.player.kind, "bot");
+  assert.equal(game.seatShadow?.player.difficulty, "expert");
+  assert.equal(game.seatShadow?.player.botStrategy, "race-to-lock");
   assert.deepEqual(deserializeGame(serializeGame(game)), game);
-  assert.equal(signal.version, "training-signal-v3");
+  assert.equal(signal.version, "training-signal-v4");
   assert.equal(signal.playerScore, 0);
   assert.equal(signal.shadowScore, 0);
   assert.equal(signal.shadowFinished, false);
   assert.equal(signal.scoreRatio, null);
+  assert.equal(signal.scoreDifference, 0);
   assert.equal(signal.decisions, 0);
   assert.equal(signal.confidence, 0);
 });
 
-test("the Race shadow score ratio can exceed one hundred percent", () => {
+test("the Race seat-shadow score ratio can exceed one hundred percent", () => {
   const game = createGame({
     humanCount: 1,
     botCount: 3,
@@ -224,17 +225,18 @@ test("the Race shadow score ratio can exceed one hundred percent", () => {
   game.players[1].rows.red.marks = [0, 1, 2, 3, 4, 5, 6];
   game.players[2].rows.red.marks = [0, 1, 2, 3, 4, 5];
   game.players[3].rows.red.marks = [0, 1, 2, 3, 4];
-  game.shadowReference!.state.players[0].rows.red.marks = [0, 1];
+  game.seatShadow!.player.rows.red.marks = [0, 1];
 
   const signal = strengthEstimate(game, "human-1");
 
   assert.equal(signal.playerScore, 10);
   assert.equal(signal.shadowScore, 3);
   assert.equal(signal.scoreRatio, 10 / 3);
+  assert.equal(signal.scoreDifference, 7);
   assert.ok(signal.scoreRatio > 1);
 });
 
-test("local games do not invent a Race shadow", () => {
+test("local games do not invent a Race seat shadow", () => {
   const game = createGame({ humanCount: 2, botCount: 0, seed: 111 });
   game.players[0].rows.red.marks = [0, 1, 2];
 
@@ -243,13 +245,13 @@ test("local games do not invent a Race shadow", () => {
   assert.equal(signal.playerScore, 6);
   assert.equal(signal.shadowScore, null);
   assert.equal(signal.scoreRatio, null);
+  assert.equal(signal.scoreDifference, null);
 });
 
-test("the Race shadow plays the same seed independently in the human seat", () => {
+test("the Race seat shadow uses the live decision window without replaying opponents", () => {
   let game = createGame({ humanCount: 1, botCount: 1, seed: 113 });
   game = applyCommand(game, { type: "roll", playerId: "human-1" });
 
-  assert.deepEqual(game.shadowReference?.state.dice, game.dice);
   const mark = legalOptions(game, "human-1").find((option) => option.type === "mark");
   assert.ok(mark?.color && mark.value);
 
@@ -261,8 +263,15 @@ test("the Race shadow plays the same seed independently in the human seat", () =
     value: mark.value,
   });
 
-  assert.deepEqual(passed.shadowReference?.state, marked.shadowReference?.state);
+  assert.deepEqual(passed.seatShadow, marked.seatShadow);
   assert.notDeepEqual(passed.players[0].rows, marked.players[0].rows);
+
+  const shadowBeforeOpponent = passed.seatShadow?.player;
+  const opponentCommand = botCommand(passed);
+  assert.ok(opponentCommand);
+  const afterOpponent = applyCommand(passed, opponentCommand);
+  assert.deepEqual(afterOpponent.seatShadow?.player, shadowBeforeOpponent);
+  assert.deepEqual(afterOpponent.dice, passed.dice);
 
   game = advanceBots(passed);
   game = applyCommand(game, { type: "pass", playerId: "human-1" });
@@ -270,7 +279,44 @@ test("the Race shadow plays the same seed independently in the human seat", () =
   assert.equal(strengthEstimate(game, "human-1").shadowScore, 1);
 });
 
-test("a trainer game with a Race shadow reaches a deterministic terminal state", () => {
+test("the Seat shadow does not mirror a live human lock onto its private sheet", () => {
+  let game = createGame({ humanCount: 1, botCount: 1, seed: 116 });
+  game.phase = "white";
+  game.whitePending = [0, 1];
+  game.dice.white = [6, 6];
+  game.players[0].rows.red.marks = [0, 1, 2, 3, 4];
+
+  game = applyCommand(game, {
+    type: "mark",
+    playerId: "human-1",
+    color: "red",
+    value: 12,
+  });
+  assert.deepEqual(game.pendingWhiteLocks, ["red"]);
+  assert.deepEqual(game.seatShadow?.player.rows.red.marks, []);
+
+  game = applyCommand(game, { type: "pass", playerId: "bot-1" });
+  assert.deepEqual(game.lockedRows, ["red"]);
+  assert.deepEqual(game.seatShadow?.player.rows.red.marks, []);
+});
+
+test("a private Seat-shadow lock never changes the live table", () => {
+  let game = createGame({ humanCount: 1, botCount: 1, seed: 118 });
+  game.phase = "white";
+  game.whitePending = [0, 1];
+  game.dice.white = [6, 6];
+  game.seatShadow!.player.rows.red.marks = [0, 1, 2, 3, 4];
+
+  game = applyCommand(game, { type: "pass", playerId: "human-1" });
+  assert.equal(game.seatShadow?.player.rows.red.lockMarked, true);
+  assert.deepEqual(game.pendingWhiteLocks, []);
+  assert.deepEqual(game.lockedRows, []);
+
+  game = applyCommand(game, { type: "pass", playerId: "bot-1" });
+  assert.deepEqual(game.lockedRows, []);
+});
+
+test("a trainer game with a Race seat shadow reaches a deterministic terminal state", () => {
   let game = createGame({ humanCount: 1, botCount: 2, seed: 115 });
 
   for (let guard = 0; guard < 200 && game.phase !== "gameover"; guard += 1) {
@@ -287,9 +333,9 @@ test("a trainer game with a Race shadow reaches a deterministic terminal state",
   }
 
   assert.equal(game.phase, "gameover");
-  assert.ok(game.shadowReference);
-  assert.equal(game.shadowReference.state.phase, "gameover");
-  assert.equal(game.shadowReference.state.shadowReference, undefined);
+  assert.ok(game.seatShadow);
+  assert.equal(game.seatShadow.finished, true);
+  assert.equal(game.shadowReference, undefined);
   assert.equal(strengthEstimate(game, "human-1").shadowFinished, true);
   assert.deepEqual(deserializeGame(serializeGame(game)), game);
 });
@@ -311,7 +357,24 @@ test("human move review uses Race-to-Lock as its reference", () => {
   assert.equal(review?.chosen, "red 7");
   assert.equal(review?.best, "pass");
   assert.equal(review?.referenceStrategy, "race-to-lock");
-  assert.equal(review?.signalVersion, "training-signal-v3");
+  assert.equal(review?.signalVersion, "training-signal-v4");
+});
+
+test("version 3 replay retains its parallel-shadow move-review metadata", () => {
+  let game = createGame({ humanCount: 1, botCount: 0, seed: 117 });
+  game.version = 3;
+  game.phase = "white";
+  game.whitePending = [0];
+  game.dice.white = [3, 4];
+
+  game = applyCommand(game, {
+    type: "mark",
+    playerId: "human-1",
+    color: "red",
+    value: 7,
+  });
+
+  assert.equal(game.assessments["human-1"].at(-1)?.signalVersion, "training-signal-v3");
 });
 
 test("version 2 replay retains its Race move-review metadata", () => {

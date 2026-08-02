@@ -25,11 +25,12 @@ included.
 | 20 | `prod-sites-v20` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | History drain regression (`64 + 64 + 2`), full TypeScript/Python tests, production artifact smoke, worker-log review, and compact Neon health query | Superseded; ordinary browser transport remained defective |
 | 21 | `prod-sites-v21` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | XHR acknowledgement and immediate beacon-safety regressions, full TypeScript/Python tests, production artifact smoke, sync-log review, and compact Neon verification | Superseded, rollback candidate |
 | 22 | `prod-sites-v22` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Race-referenced move review, uncapped real-opponent score ratio and state-version 1/2 replay regressions, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
-| 23 | `prod-sites-v23` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Deterministic Race-shadow comparison, state-version 1/2/3 replay and shadow-forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Current |
+| 23 | `prod-sites-v23` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Deterministic full-table Race-shadow comparison, state-version 1/2/3 replay and shadow-forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
+| 24 | `prod-sites-v24` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Fixed-table Race Seat Shadow, state-version 1/2/3/4 replay and Seat-Shadow forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-Version 22 retains the immediately preceding production source and archive and
-is the rollback candidate for version 23.
+Version 23 retains the immediately preceding production source and archive and
+is the rollback candidate for version 24.
 
 ## Recording a release
 

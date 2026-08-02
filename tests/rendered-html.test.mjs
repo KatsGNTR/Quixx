@@ -61,13 +61,14 @@ test("renders a non-blocking game-history status", async () => {
   assert.match(html, /role="status"/);
 });
 
-test("renders the versioned provisional Race shadow comparison", async () => {
+test("renders the versioned provisional Race seat-shadow benchmark", async () => {
   const html = await renderRootHtml();
-  assert.match(html, /Shadow comparison/);
-  assert.match(html, /Provisional · Signal v3/);
+  assert.match(html, /Race benchmark/);
+  assert.match(html, /Provisional · Signal v4/);
   assert.match(html, /score ratio/);
-  assert.match(html, /Race shadow/);
-  assert.match(html, /same seed in your seat/);
-  assert.match(html, /ratio can exceed 100%/);
+  assert.match(html, /Seat shadow/);
+  assert.match(html, /your exact game/);
+  assert.match(html, /same rolls, opponent actions, shared row locks, and game end/);
+  assert.match(html, /ratio can exceed 100%/i);
   assert.doesNotMatch(html, />1,175</);
 });

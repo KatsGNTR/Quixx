@@ -16,11 +16,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://qwixx-strength-lab.sora-mastery.chatgpt.site"),
   title: "Qwixx Strength Lab",
   description:
-    "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+    "Play Qwixx, compare your score with an Expert Race seat shadow, and improve your game.",
   openGraph: {
     title: "Qwixx Strength Lab",
     description:
-      "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+      "Play Qwixx, compare your score with an Expert Race seat shadow, and improve your game.",
     type: "website",
     siteName: "Qwixx Strength Lab",
     images: [
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
         url: "/og.png",
         width: 1731,
         height: 909,
-        alt: "Qwixx Strength Lab scorecards comparing you with a Race shadow",
+        alt: "Qwixx Strength Lab scorecards comparing you with a Race seat shadow",
       },
     ],
   },
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Qwixx Strength Lab",
     description:
-      "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+      "Play Qwixx, compare your score with an Expert Race seat shadow, and improve your game.",
     images: ["/og.png"],
   },
   icons: {

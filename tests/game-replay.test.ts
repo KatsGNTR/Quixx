@@ -17,11 +17,12 @@ import {
   currentActor,
   strengthEstimate,
   type GameCommand,
+  type GameState,
 } from "../lib/qwixx.ts";
 
 const gameId = "d58e59e2-7236-4c64-9c9d-9cc9d608f4ad";
 
-function gameFixture(stateVersion: 1 | 2 | 3 = 3): HistoryGame {
+function gameFixture(stateVersion: 1 | 2 | 3 | 4 = 4): HistoryGame {
   const initialState = createGame({ humanCount: 2, botCount: 0, seed: 409 });
   initialState.version = stateVersion;
   const actor = currentActor(initialState);
@@ -56,8 +57,31 @@ function gameFixture(stateVersion: 1 | 2 | 3 = 3): HistoryGame {
   };
 }
 
-function shadowGameFixture(): HistoryGame {
-  const initialState = createGame({ humanCount: 1, botCount: 1, seed: 113 });
+function legacyParallelState(): GameState {
+  const state = createGame({ humanCount: 1, botCount: 1, seed: 113 });
+  const shadowState = createGame({ humanCount: 1, botCount: 1, seed: 113 });
+  state.version = 3;
+  shadowState.version = 2;
+  delete state.seatShadow;
+  delete shadowState.seatShadow;
+  const shadowPlayer = shadowState.players[0];
+  shadowPlayer.name = "Race shadow";
+  shadowPlayer.kind = "bot";
+  shadowPlayer.difficulty = "expert";
+  shadowPlayer.botStrategy = "race-to-lock";
+  shadowState.events = [{ id: 1, text: "Race shadow starts as the active player." }];
+  state.shadowReference = {
+    playerId: "human-1",
+    strategy: "race-to-lock",
+    state: shadowState,
+  };
+  return state;
+}
+
+function trainerShadowFixture(version: 3 | 4): HistoryGame {
+  const initialState = version === 3
+    ? legacyParallelState()
+    : createGame({ humanCount: 1, botCount: 1, seed: 113 });
   let latestState = initialState;
   const moves: HistoryGame["moves"] = [];
 
@@ -82,7 +106,7 @@ function shadowGameFixture(): HistoryGame {
   return {
     gameId,
     mode: "trainer",
-    stateVersion: 3,
+    stateVersion: version,
     humanCount: 1,
     botCount: 1,
     difficulty: "standard",
@@ -122,8 +146,8 @@ test("replay derives state from commands and accepts only matching snapshots", (
   assert.deepEqual(replayStateAt(replay, 1), game.latestState);
 });
 
-test("replay supports state v1, v2, and current v3 command streams", () => {
-  for (const stateVersion of [1, 2, 3] as const) {
+test("replay supports state v1 through current v4 command streams", () => {
+  for (const stateVersion of [1, 2, 3, 4] as const) {
     const replay = prepareReplay(gameFixture(stateVersion));
     assert.equal(replay.supported, true);
     assert.equal(replay.error, null);
@@ -131,13 +155,25 @@ test("replay supports state v1, v2, and current v3 command streams", () => {
 });
 
 test("replay deterministically reconstructs the v3 shadow table", () => {
-  const game = shadowGameFixture();
+  const game = trainerShadowFixture(3);
   const replay = prepareReplay(game);
   const finalState = replayStateAt(replay, game.latestSequence);
 
   assert.equal(replay.supported, true);
   assert.deepEqual(finalState, game.latestState);
   assert.equal(strengthEstimate(finalState!, "human-1").shadowScore, 1);
+});
+
+test("replay deterministically reconstructs the v4 Seat shadow", () => {
+  const game = trainerShadowFixture(4);
+  const replay = prepareReplay(game);
+  const finalState = replayStateAt(replay, game.latestSequence);
+
+  assert.equal(replay.supported, true);
+  assert.deepEqual(finalState, game.latestState);
+  assert.equal(strengthEstimate(finalState!, "human-1").shadowScore, 1);
+  assert.equal(finalState?.shadowReference, undefined);
+  assert.ok(finalState?.seatShadow);
 });
 
 test("replay rejects gaps, corrupt final state, and unsupported versions", () => {
@@ -150,7 +186,7 @@ test("replay rejects gaps, corrupt final state, and unsupported versions", () =>
   assert.match(prepareReplay(corrupt).error ?? "", /final state/);
 
   const unsupported = gameFixture();
-  unsupported.stateVersion = 4;
+  unsupported.stateVersion = 5;
   assert.match(prepareReplay(unsupported).error ?? "", /newer replay format/);
 });
 

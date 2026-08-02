@@ -172,7 +172,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-012 — Strength is provisional
 
 - Date: 2026-08-01
-- Status: Accepted; implementation updated by D-032
+- Status: Accepted; implementation updated by D-033
 - Decision: Do not describe the current strength value as population-calibrated
   Elo or a stable percentile.
 - Reason: Neither the historical expert-policy decision loss nor the current
@@ -286,7 +286,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 
 - Date: 2026-08-01
 - Status: Accepted
-- Decision: Replay supports game-state versions 1, 2, and 3 and re-applies their
+- Decision: Replay supports game-state versions 1, 2, 3, and 4 and re-applies their
   canonical commands through the shared engine with version-specific semantics.
   A snapshot is usable only after matching the authoritative command-derived
   state. Per-game export version 1 contains metadata, initial state, and ordered
@@ -338,7 +338,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-028 — Human calibration fails closed behind an evidence gate
 
 - Date: 2026-08-02
-- Status: Partially superseded by D-032; candidate gates remain accepted
+- Status: Partially superseded by D-033; candidate gates remain accepted
 - Decision: Keep `training-signal-v1` provisional. Fit
   `human-strength-v1-candidate` only with at least 300 eligible completed
   trainer games, 30 account groups, 60 held-out games, and 30 games in every
@@ -395,7 +395,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-032 — Live strength uses a counterfactual Race shadow
 
 - Date: 2026-08-02
-- Status: Accepted
+- Status: Superseded by D-033
 - Decision: `training-signal-v3` compares the viewed human's current score with
   an Expert Race-to-Lock shadow occupying that human's seat in a parallel game.
   The shadow starts from the same deterministic seed and seat order, keeps the
@@ -409,6 +409,26 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   would have performed in the player's place. A synchronized counterfactual
   table provides that direct, reproducible comparison while versioning prevents
   semantic drift in stored games.
+
+### D-033 — Live performance uses a fixed-table Race Seat Shadow
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: `training-signal-v4` gives an Expert Race-to-Lock Seat Shadow every
+  decision opportunity from the human's exact live-game timeline. Dice,
+  opponent actions, shared locks, active-seat order, and game end remain the
+  authoritative observed environment. Only the shadow's private score sheet,
+  active-turn mark flag, penalties, and terminal flag diverge; it never
+  re-simulates opponents or changes the table. The UI shows both scores, their
+  signed point difference, and the uncapped human-to-shadow ratio when the
+  denominator is positive. A private terminal state freezes the shadow early.
+  New games use state version 4; versions 1 through 3 replay with their original
+  behavior, including the historical version-3 full parallel table.
+- Reason: The full-table counterfactual answers how the entire table might have
+  changed, not how Race-to-Lock would have scored from the player's observed
+  opportunities. A fixed environment isolates the seat policy, avoids
+  re-running opponents that do not strategically respond to it, and produces a
+  clearer paired benchmark without rewriting stored version-3 history.
 
 ## Planning rules
 

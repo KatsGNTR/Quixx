@@ -123,13 +123,16 @@ To reconstruct a game:
 4. Seek from the nearest accepted snapshot and apply later commands in order.
 
 The initial session state guarantees a replay starting point. Snapshots only
-reduce replay work. State versions 1, 2, and 3 are supported. Version 1 retains
+reduce replay work. State versions 1, 2, 3, and 4 are supported. Version 1 retains
 the original heuristic move-review calculation and unversioned assessment
 shape; version 2 retains Race-referenced move review and the direct real-bot
-score ratio. New version-3 trainer games embed a version-2 counterfactual table
-whose human seat is occupied by an Expert Race-to-Lock bot. Mixed outer state
-versions within a session payload are rejected, and version-3 shadow policy,
-seat, and nested-state invariants are validated before writes.
+score ratio. Version-3 trainer games retain their version-2 full parallel
+counterfactual table. New version-4 trainer games instead store a compact
+Expert Race-to-Lock Seat Shadow containing only the private player state,
+active-turn flag, and terminal flag; the authoritative outer command stream
+provides its dice, opponent actions, shared locks, and game end. Mixed outer
+state versions within a session payload are rejected, and version-specific
+shadow policy, seat, and state-shape invariants are validated before writes.
 
 For list and aggregate views, select compact metadata or `final_stats`. Do not
 fetch `initial_state`, `latest_state`, or snapshot JSON unless replay requires
@@ -147,7 +150,7 @@ The dated AP-05 baseline had no completed eligible trainer games, and no
 calibration model artifact has been produced. The current private data remains
 far below the publication gate. The existing schema already stores bot count,
 difficulty, bot-policy metadata, and compatible state needed by the future
-aggregate query. Signals v2 and v3 add assessment/reference data inside
+aggregate query. Signals v2 through v4 add assessment/reference data inside
 versioned JSON and require no schema migration; the v1 extract remains limited
 to state version 1 and excludes those newer entries.
 
