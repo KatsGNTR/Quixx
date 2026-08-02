@@ -49,7 +49,7 @@ Before cross-cutting work, read:
 | --- | --- | --- |
 | UI | `app/game-client.tsx`, `app/globals.css` | Trainer and local-table rendering |
 | Rules and bots | `lib/qwixx.ts` | Serializable state, commands, rules, policies |
-| History client | `lib/game-history-client.ts` | Ordered batches, retry, snapshots, page-exit beacon |
+| History client | `lib/game-history-client.ts` | XHR acknowledgements, beacon safety copies, ordered retry, snapshots |
 | History validation | `lib/game-history.ts` | Payload validation and final summaries |
 | History access and replay | `lib/game-history-access.ts`, `lib/game-history-server.ts`, `lib/game-replay.ts` | Owner scoping, pagination, export, replay validation |
 | History UI | `app/history/` | Private archive, replay controls, export, deletion |
@@ -90,8 +90,8 @@ Last verified: 2026-08-02.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 20, recorded by tag
-  `prod-sites-v20`.
+- Current saved Sites release: version 21, recorded by tag
+  `prod-sites-v21`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -109,9 +109,11 @@ Last verified: 2026-08-02.
 - Durable history begins with the first accepted command. Sync health is
   visible, stale sessions transition to `abandoned`, and bounded retention is
   enforced by opportunistic six-hour maintenance.
-- Normal incremental sync uses the regular same-origin request channel. When a
-  new game replaces a recorder, the retired recorder must drain every pending
-  ordered batch before disposal; the page-exit beacon remains fallback only.
+- Normal incremental sync uses same-origin XHR so every success has an HTTP
+  acknowledgement. Newly recorded command groups also receive an immediate
+  best-effort beacon safety copy. When a new game replaces a recorder, the
+  retired recorder sends a final safety copy and drains every pending ordered
+  batch before disposal.
 - Completed history is owner-scoped and rate-limited. Commands drive replay;
   validated snapshots only accelerate it. Per-game export and cascading
   deletion are live.

@@ -350,7 +350,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-029 — Replaced recorders drain before disposal
 
 - Date: 2026-08-02
-- Status: Accepted
+- Status: Superseded by D-030
 - Decision: Normal incremental saves use ordinary same-origin fetches. Starting
   a new game retires the previous recorder without cancelling its work; it
   continues retrying and drains every ordered 64-command batch before disposal.
@@ -358,6 +358,22 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 - Reason: Production evidence showed that page-exit fallback preserved exactly
   the first 64 commands of longer games while the browser displayed a delayed
   save. Disposing immediately after one fallback batch truncated history.
+
+### D-030 — History uses acknowledged XHR plus an immediate beacon safety copy
+
+- Date: 2026-08-02
+- Status: Accepted
+- Decision: Normal incremental saves use same-origin XHR with a 30-second
+  timeout and an HTTP acknowledgement. Each newly recorded command group is
+  also mirrored once through `sendBeacon`; replacement and page exit repeat a
+  final pending safety batch. Only XHR acknowledgement advances the client
+  queue or produces the visible saved state. Server idempotency absorbs
+  duplicate delivery.
+- Reason: The production test after version 20 created no new rows. Worker logs
+  showed the current browser reaching the application but no sync POST, so
+  complete background draining alone could not repair the failing ordinary
+  request channel. The dual path keeps truthful UI acknowledgement while using
+  the independently observed working beacon channel as a data-safety layer.
 
 ## Planning rules
 

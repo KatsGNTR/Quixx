@@ -73,16 +73,22 @@ gate is not met. It never runs in the production request path.
 2. Wait until the first accepted human or bot command.
 3. Send that command together with the complete original initial state.
 4. Attach snapshots at sequence zero, every 16 commands, and game completion.
-5. Send normal incremental writes without the page-exit `keepalive` channel and
-   retry failed batches with bounded exponential backoff.
-6. Drain every pending 64-command batch in the background when another game
-   replaces the recorder.
-7. Use a best-effort page-exit beacon only as final navigation fallback.
+5. Mirror each newly recorded command group once through a best-effort beacon
+   safety path.
+6. Send normal incremental writes through same-origin XHR, require an HTTP
+   acknowledgement, and retry failed batches with bounded exponential backoff.
+7. Send one final beacon safety copy and drain every pending 64-command batch
+   in the background when another game replaces the recorder.
+8. Repeat the best-effort beacon for the oldest pending batch on page exit.
 
 Recorder generations isolate rapid restarts while retired recorders finish
 their own ordered queues. The UI observes only a small
 waiting/saving/saved/retrying/long-delay state and never receives database
 credentials or technical server errors.
+
+The beacon path is redundant and never causes the UI to claim success. Only an
+acknowledged XHR response advances the in-memory queue and produces `Saved`.
+Database idempotency makes duplicate delivery safe.
 
 `app/api/games/sync/route.ts` is the browser-facing write endpoint. It:
 

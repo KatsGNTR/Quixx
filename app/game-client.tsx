@@ -658,6 +658,7 @@ export default function GameClient() {
     const generation = historyGenerationRef.current + 1;
     historyGenerationRef.current = generation;
     setHistoryStatus("waiting");
+    previousRecorder?.flushOnPageHide();
     previousRecorder?.retire();
     historyRef.current = new GameHistoryRecorder(initialState, mode, {
       onStatusChange: (status) => {
