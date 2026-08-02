@@ -20,12 +20,16 @@ must remain persistable and visible in history metadata.
 
 ## Training signal
 
-- The live analysis is `training-signal-v2`, not an Elo or population rating.
-- In trainer games, divide the viewed human's current score by the mean current
-  score of all Race-to-Lock bots at that table. Do not cap the percentage at
-  100%.
+- The live analysis is `training-signal-v3`, not an Elo or population rating.
+- In trainer games, run an Expert Race-to-Lock shadow from the same seed in the
+  human's seat. The shadow owns a separate counterfactual table and never
+  changes the live game.
+- Divide the viewed human's current score by the shadow player's current score.
+  Do not cap the percentage at 100%.
+- If the live game ends before the counterfactual game, finish the all-bot
+  shadow before presenting the final comparison.
 - Show both underlying point values so the ratio remains understandable.
-- When there is no Race bot or the Race reference score is not positive, show
+- When there is no trainer shadow or its score is not positive, show
   a neutral unavailable/collecting state instead of inventing a denominator.
 - Use Race-to-Lock for the separate last-decision review as well.
 - Keep the provisional and signal-version labels visible.

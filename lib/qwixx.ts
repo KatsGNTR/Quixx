@@ -53,7 +53,7 @@ export interface AssessmentEntry {
   quality: number;
   loss: number;
   referenceStrategy?: BotStrategy;
-  signalVersion?: "training-signal-v1" | "training-signal-v2";
+  signalVersion?: "training-signal-v1" | "training-signal-v2" | "training-signal-v3";
 }
 
 export interface GameEvent {
@@ -61,8 +61,14 @@ export interface GameEvent {
   text: string;
 }
 
+export interface ShadowReference {
+  playerId: string;
+  strategy: "race-to-lock";
+  state: GameState;
+}
+
 export interface GameState {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   players: PlayerState[];
   activeIndex: number;
   round: number;
@@ -77,6 +83,7 @@ export interface GameState {
   events: GameEvent[];
   assessments: Record<string, AssessmentEntry[]>;
   winnerIds: string[];
+  shadowReference?: ShadowReference;
 }
 
 export type GameCommand =
@@ -126,6 +133,9 @@ function cloneState(state: GameState): GameState {
     assessments: Object.fromEntries(
       Object.entries(state.assessments).map(([id, entries]) => [id, [...entries]]),
     ),
+    ...(state.shadowReference
+      ? { shadowReference: { ...state.shadowReference } }
+      : {}),
     players: state.players.map((player) => ({
       ...player,
       rows: Object.fromEntries(
@@ -672,10 +682,12 @@ function assessCommand(
       best: best.label,
       quality,
       loss,
-      ...(state.version === 2
+      ...(state.version !== 1
         ? {
             referenceStrategy: "race-to-lock" as const,
-            signalVersion: "training-signal-v2" as const,
+            signalVersion: state.version === 2
+              ? "training-signal-v2" as const
+              : "training-signal-v3" as const,
           }
         : {}),
     },
@@ -724,6 +736,7 @@ export function applyCommand(state: GameState, command: GameCommand): GameState 
     next.whitePending = next.players.map((_, index) => index);
     next.activeMarkedThisTurn = false;
     addEvent(next, `${player.name} rolled ${dice.white[0] + dice.white[1]} on white.`);
+    advanceShadowReference(next);
     return next;
   }
   if (command.type === "roll") return state;
@@ -744,10 +757,11 @@ export function applyCommand(state: GameState, command: GameCommand): GameState 
   if (!legal) return state;
 
   const assessmentOptions =
-    player.kind === "human" && next.version === 2
+    player.kind === "human" && next.version !== 1
       ? strategyOptions(next, player.id, "race-to-lock")
       : options;
   assessCommand(next, player, command, assessmentOptions);
+  advanceShadowReference(next);
   if (command.type === "mark") {
     const index = indexFor(command.color, command.value);
     const row = player.rows[command.color];
@@ -790,6 +804,7 @@ export function applyCommand(state: GameState, command: GameCommand): GameState 
     if (shouldEnd(next)) finishGame(next);
     else prepareNextTurn(next);
   }
+  if (next.phase === "gameover") completeShadowReference(next);
   return next;
 }
 
@@ -826,6 +841,22 @@ export function botCommand(state: GameState): GameCommand | null {
         color: choice.color!,
         value: choice.value!,
       };
+}
+
+function advanceShadowReference(state: GameState): void {
+  const reference = state.version === 3 ? state.shadowReference : undefined;
+  if (!reference || reference.state.phase === "gameover") return;
+
+  const command = botCommand(reference.state);
+  if (!command) return;
+  const updated = applyCommand(reference.state, command);
+  if (updated !== reference.state) reference.state = updated;
+}
+
+function completeShadowReference(state: GameState): void {
+  const reference = state.version === 3 ? state.shadowReference : undefined;
+  if (!reference || reference.state.phase === "gameover") return;
+  reference.state = advanceBots(reference.state);
 }
 
 export function advanceBotsWithTrace(state: GameState): BotAdvanceResult {
@@ -883,8 +914,8 @@ export function createGame(config: GameConfig = {}): GameState {
   }
   const initialSeed = (config.seed ?? Date.now()) >>> 0 || 1;
   const assessments = Object.fromEntries(players.map((player) => [player.id, []]));
-  return {
-    version: 2,
+  const game: GameState = {
+    version: 3,
     players,
     activeIndex: 0,
     round: 1,
@@ -900,13 +931,37 @@ export function createGame(config: GameConfig = {}): GameState {
     assessments,
     winnerIds: [],
   };
+
+  if (humanCount === 1 && botCount >= 1) {
+    const human = players.find((player) => player.kind === "human")!;
+    const shadowState = cloneState(game);
+    shadowState.version = 2;
+    const shadowPlayer = shadowState.players.find(
+      (player) => player.id === human.id,
+    )!;
+    shadowPlayer.name = "Race shadow";
+    shadowPlayer.kind = "bot";
+    shadowPlayer.difficulty = "expert";
+    shadowPlayer.botStrategy = "race-to-lock";
+    shadowState.events = [{
+      id: 1,
+      text: `${shadowState.players[0].name} starts as the active player.`,
+    }];
+    game.shadowReference = {
+      playerId: human.id,
+      strategy: "race-to-lock",
+      state: shadowState,
+    };
+  }
+
+  return game;
 }
 
 export function strengthEstimate(state: GameState, playerId: string): {
-  version: "training-signal-v2";
+  version: "training-signal-v3";
   playerScore: number;
-  referenceScore: number | null;
-  referencePlayers: number;
+  shadowScore: number | null;
+  shadowFinished: boolean;
   scoreRatio: number | null;
   quality: number;
   confidence: number;
@@ -919,23 +974,22 @@ export function strengthEstimate(state: GameState, playerId: string): {
     : 0.5;
   const player = state.players.find((candidate) => candidate.id === playerId);
   const currentPlayerScore = player ? playerScore(player) : 0;
-  const raceBots = state.players.filter(
-    (candidate) =>
-      candidate.kind === "bot" &&
-      (candidate.botStrategy ?? DEFAULT_BOT_STRATEGY) === "race-to-lock",
-  );
-  const referenceScore = raceBots.length
-    ? raceBots.reduce((sum, bot) => sum + playerScore(bot), 0) / raceBots.length
+  const shadowState = state.shadowReference?.playerId === playerId
+    ? state.shadowReference.state
     : null;
+  const shadowPlayer = shadowState?.players.find(
+    (candidate) => candidate.id === playerId,
+  );
+  const shadowScore = shadowPlayer ? playerScore(shadowPlayer) : null;
   const scoreRatio =
-    referenceScore !== null && referenceScore > 0
-      ? currentPlayerScore / referenceScore
+    shadowScore !== null && shadowScore > 0
+      ? currentPlayerScore / shadowScore
       : null;
   return {
-    version: "training-signal-v2",
+    version: "training-signal-v3",
     playerScore: currentPlayerScore,
-    referenceScore,
-    referencePlayers: raceBots.length,
+    shadowScore,
+    shadowFinished: shadowState?.phase === "gameover",
     scoreRatio,
     quality,
     confidence: Math.min(1, entries.length / 24),
@@ -950,7 +1004,7 @@ export function serializeGame(state: GameState): string {
 
 export function deserializeGame(serialized: string): GameState {
   const state = JSON.parse(serialized) as GameState;
-  if (state.version !== 1 && state.version !== 2) {
+  if (state.version !== 1 && state.version !== 2 && state.version !== 3) {
     throw new Error("Unsupported game-state version");
   }
   state.players.forEach((player, index) => {

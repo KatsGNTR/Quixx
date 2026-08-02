@@ -24,11 +24,12 @@ included.
 | 19 | `prod-sites-v19` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-05 calibration foundation, selectable one-to-three-bot trainer setup, full TypeScript/Python tests, production artifact smoke, and Neon aggregate gate review | Superseded, rollback candidate |
 | 20 | `prod-sites-v20` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | History drain regression (`64 + 64 + 2`), full TypeScript/Python tests, production artifact smoke, worker-log review, and compact Neon health query | Superseded; ordinary browser transport remained defective |
 | 21 | `prod-sites-v21` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | XHR acknowledgement and immediate beacon-safety regressions, full TypeScript/Python tests, production artifact smoke, sync-log review, and compact Neon verification | Superseded, rollback candidate |
-| 22 | `prod-sites-v22` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Race-referenced move review, uncapped score-ratio and state-version 1/2 replay regressions, full TypeScript/Python tests, production artifact and private deployment verification | Current |
+| 22 | `prod-sites-v22` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Race-referenced move review, uncapped real-opponent score ratio and state-version 1/2 replay regressions, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
+| 23 | `prod-sites-v23` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Deterministic Race-shadow comparison, state-version 1/2/3 replay and shadow-forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-Version 21 retains the immediately preceding production source and archive and
-is the rollback candidate for version 22.
+Version 22 retains the immediately preceding production source and archive and
+is the rollback candidate for version 23.
 
 ## Recording a release
 

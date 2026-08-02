@@ -84,7 +84,7 @@ function hasValidPlayerRows(value: unknown): boolean {
 export function isGameState(value: unknown): value is GameState {
   if (
     !isRecord(value) ||
-    (value.version !== 1 && value.version !== 2) ||
+    (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
     !Array.isArray(value.players)
   ) {
     return false;
@@ -149,10 +149,46 @@ export function isGameState(value: unknown): value is GameState {
     return false;
   }
 
-  return COLORS.every((color) => {
+  const hasValidDice = COLORS.every((color) => {
     const die = coloredDice[color];
     return die === null || isIntegerBetween(die, 1, 6);
   });
+  if (!hasValidDice) return false;
+
+  const reference = value.shadowReference;
+  if (reference === undefined) return true;
+  if (
+    value.version !== 3 ||
+    !isRecord(reference) ||
+    reference.strategy !== "race-to-lock" ||
+    !isBoundedString(reference.playerId, 64) ||
+    !isRecord(reference.state) ||
+    reference.state.version !== 2 ||
+    !isGameState(reference.state)
+  ) {
+    return false;
+  }
+
+  const shadowState = reference.state;
+  const outerPlayer = players.find(
+    (candidate) => isRecord(candidate) && candidate.id === reference.playerId,
+  );
+  const shadowPlayer = shadowState.players.find(
+    (candidate) => candidate.id === reference.playerId,
+  );
+  return (
+    isRecord(outerPlayer) &&
+    outerPlayer.kind === "human" &&
+    shadowPlayer?.kind === "bot" &&
+    shadowPlayer.difficulty === "expert" &&
+    shadowPlayer.botStrategy === "race-to-lock" &&
+    players.length === shadowState.players.length &&
+    players.every(
+      (candidate, index) =>
+        isRecord(candidate) &&
+        candidate.id === shadowState.players[index]?.id,
+    )
+  );
 }
 
 function samePlayers(left: GameState, right: GameState): boolean {
@@ -164,6 +200,16 @@ function samePlayers(left: GameState, right: GameState): boolean {
 
 function sameStateVersion(left: GameState, right: GameState): boolean {
   return left.version === right.version;
+}
+
+function sameShadowContract(left: GameState, right: GameState): boolean {
+  if (!left.shadowReference || !right.shadowReference) {
+    return left.shadowReference === undefined && right.shadowReference === undefined;
+  }
+  return (
+    left.shadowReference.playerId === right.shadowReference.playerId &&
+    left.shadowReference.strategy === right.shadowReference.strategy
+  );
 }
 
 export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
@@ -178,6 +224,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
     !isGameState(value.initialState) ||
     !isGameState(value.latestState) ||
     !sameStateVersion(value.initialState, value.latestState) ||
+    !sameShadowContract(value.initialState, value.latestState) ||
     !samePlayers(value.initialState, value.latestState) ||
     !isIntegerBetween(value.latestSequence, 0, 1_000_000) ||
     !Array.isArray(value.moves) ||
@@ -191,7 +238,13 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
   const bots = value.initialState.players.length - humans;
   if (
     (value.mode === "trainer" && (humans !== 1 || bots < 1)) ||
-    (value.mode === "local" && (humans < 2 || bots !== 0))
+    (value.mode === "local" && (humans < 2 || bots !== 0)) ||
+    (value.mode === "trainer" &&
+      value.initialState.version === 3 &&
+      !value.initialState.shadowReference) ||
+    (value.mode === "local" &&
+      (value.initialState.shadowReference !== undefined ||
+        value.latestState.shadowReference !== undefined))
   ) {
     return null;
   }
@@ -212,6 +265,7 @@ export function parseGameSyncPayload(value: unknown): GameSyncPayload | null {
       (candidate.snapshotState !== undefined &&
         (!isGameState(candidate.snapshotState) ||
           !sameStateVersion(value.initialState, candidate.snapshotState) ||
+          !sameShadowContract(value.initialState, candidate.snapshotState) ||
           !samePlayers(value.initialState, candidate.snapshotState)))
     ) {
       return null;

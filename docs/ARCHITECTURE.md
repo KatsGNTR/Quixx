@@ -59,19 +59,24 @@ Browser policy comparisons must preserve seed reporting and seat balance. The
 Python simulator currently uses the original score-and-gap baseline and must
 not be described as an exact implementation of current TypeScript policies.
 
-The provisional live `training-signal-v2` is deliberately simpler than a
-calibration model: it divides the viewed human's current score by the mean
-current score of the Race-to-Lock bots in the same trainer game. The numerical
-ratio is uncapped, exposes both point values, and remains unavailable without a
-positive Race denominator. Last-decision review also ranks options with
-Race-to-Lock. Historical unversioned assessment entries retain their original
-`training-signal-v1`/`heuristic-v2` meaning.
+The provisional live `training-signal-v3` is deliberately simpler than a
+calibration model. A trainer game owns a parallel state initialized from the
+same seed and seats, with the human replaced by an Expert Race-to-Lock bot.
+Every accepted live command advances one command in that counterfactual game;
+its bots choose independently and it never mutates the live table. The signal
+divides the human's current score by the shadow player's current score, exposes
+both values, remains unavailable without a positive shadow denominator, and is
+not capped. When the live game ends first, the all-bot shadow finishes its own
+game before the final comparison. Last-decision review also ranks options with
+Race-to-Lock.
 
-New games therefore use `GameState.version = 2`. The replay engine supports
-both state versions: version 1 replays with the original heuristic assessment
-options and exact legacy entry shape, while version 2 uses the Race-referenced
-assessment semantics. Initial, latest, and snapshot states in one sync payload
-must all declare the same version.
+New games therefore use `GameState.version = 3`; their embedded shadow state
+uses the stable version-2 engine without nesting another shadow. Replay accepts
+versions 1, 2, and 3 with version-specific behavior. Version 1 retains the
+original heuristic assessment shape, version 2 retains the direct real-bot
+score comparison and Race move-review metadata, and version 3 deterministically
+reconstructs the parallel shadow. Initial, latest, and snapshot states in one
+sync payload must all declare the same outer version.
 
 `python/src/qwixx_sim/calibration.py` is a separate offline AP-05 analysis
 boundary. It consumes only the declared privacy-safe JSONL schema, keeps whole

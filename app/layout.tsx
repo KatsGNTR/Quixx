@@ -13,10 +13,31 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://qwixx-strength-lab.sora-mastery.chatgpt.site"),
   title: "Qwixx Strength Lab",
-  description: "Play Qwixx, review deterministic replays, and improve your game.",
-  other: {
-    "codex-preview": "development",
+  description:
+    "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+  openGraph: {
+    title: "Qwixx Strength Lab",
+    description:
+      "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+    type: "website",
+    siteName: "Qwixx Strength Lab",
+    images: [
+      {
+        url: "/og.png",
+        width: 1731,
+        height: 909,
+        alt: "Qwixx Strength Lab scorecards comparing you with a Race shadow",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Qwixx Strength Lab",
+    description:
+      "Play Qwixx, compare your score with an Expert Race shadow, and improve your game.",
+    images: ["/og.png"],
   },
   icons: {
     icon: "/favicon.svg",

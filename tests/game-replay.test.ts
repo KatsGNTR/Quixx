@@ -10,11 +10,18 @@ import {
 } from "../lib/game-history-access.ts";
 import { buildGameSummary } from "../lib/game-history.ts";
 import { prepareReplay, replayStateAt } from "../lib/game-replay.ts";
-import { applyCommand, createGame, currentActor } from "../lib/qwixx.ts";
+import {
+  applyCommand,
+  botCommand,
+  createGame,
+  currentActor,
+  strengthEstimate,
+  type GameCommand,
+} from "../lib/qwixx.ts";
 
 const gameId = "d58e59e2-7236-4c64-9c9d-9cc9d608f4ad";
 
-function gameFixture(stateVersion: 1 | 2 = 2): HistoryGame {
+function gameFixture(stateVersion: 1 | 2 | 3 = 3): HistoryGame {
   const initialState = createGame({ humanCount: 2, botCount: 0, seed: 409 });
   initialState.version = stateVersion;
   const actor = currentActor(initialState);
@@ -49,6 +56,50 @@ function gameFixture(stateVersion: 1 | 2 = 2): HistoryGame {
   };
 }
 
+function shadowGameFixture(): HistoryGame {
+  const initialState = createGame({ humanCount: 1, botCount: 1, seed: 113 });
+  let latestState = initialState;
+  const moves: HistoryGame["moves"] = [];
+
+  const apply = (command: GameCommand) => {
+    const actor = latestState.players.find((player) => player.id === command.playerId)!;
+    moves.push({
+      sequence: moves.length + 1,
+      command,
+      actorKind: actor.kind,
+      phase: latestState.phase,
+      roundNumber: latestState.round,
+      clientCreatedAt: `2026-08-01T12:01:0${moves.length}.000Z`,
+    });
+    latestState = applyCommand(latestState, command);
+  };
+
+  apply({ type: "roll", playerId: "human-1" });
+  apply({ type: "pass", playerId: "human-1" });
+  apply(botCommand(latestState)!);
+  apply({ type: "pass", playerId: "human-1" });
+
+  return {
+    gameId,
+    mode: "trainer",
+    stateVersion: 3,
+    humanCount: 1,
+    botCount: 1,
+    difficulty: "standard",
+    latestSequence: moves.length,
+    startedAt: "2026-08-01T12:00:00.000Z",
+    completedAt: "2026-08-01T12:10:00.000Z",
+    finalStats: buildGameSummary(latestState),
+    initialState,
+    latestState,
+    moves,
+    snapshots: [
+      { sequence: 0, state: initialState },
+      { sequence: moves.length, state: latestState },
+    ],
+  };
+}
+
 test("history cursors round-trip and invalid cursors fail closed", () => {
   const cursor = {
     completedAt: "2026-08-01T12:10:00.000Z",
@@ -71,12 +122,22 @@ test("replay derives state from commands and accepts only matching snapshots", (
   assert.deepEqual(replayStateAt(replay, 1), game.latestState);
 });
 
-test("replay supports legacy v1 and current v2 command streams", () => {
-  for (const stateVersion of [1, 2] as const) {
+test("replay supports state v1, v2, and current v3 command streams", () => {
+  for (const stateVersion of [1, 2, 3] as const) {
     const replay = prepareReplay(gameFixture(stateVersion));
     assert.equal(replay.supported, true);
     assert.equal(replay.error, null);
   }
+});
+
+test("replay deterministically reconstructs the v3 shadow table", () => {
+  const game = shadowGameFixture();
+  const replay = prepareReplay(game);
+  const finalState = replayStateAt(replay, game.latestSequence);
+
+  assert.equal(replay.supported, true);
+  assert.deepEqual(finalState, game.latestState);
+  assert.equal(strengthEstimate(finalState!, "human-1").shadowScore, 1);
 });
 
 test("replay rejects gaps, corrupt final state, and unsupported versions", () => {
@@ -89,7 +150,7 @@ test("replay rejects gaps, corrupt final state, and unsupported versions", () =>
   assert.match(prepareReplay(corrupt).error ?? "", /final state/);
 
   const unsupported = gameFixture();
-  unsupported.stateVersion = 3;
+  unsupported.stateVersion = 4;
   assert.match(prepareReplay(unsupported).error ?? "", /newer replay format/);
 });
 

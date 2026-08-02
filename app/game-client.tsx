@@ -652,14 +652,12 @@ export default function GameClient() {
     assessment.scoreRatio === null
       ? "—"
       : `${Math.round(assessment.scoreRatio * 100)}%`;
-  const raceScore =
-    assessment.referenceScore === null
+  const shadowScore =
+    assessment.shadowScore === null
       ? "—"
-      : Number.isInteger(assessment.referenceScore)
-        ? String(assessment.referenceScore)
-        : assessment.referenceScore.toFixed(1);
+      : String(assessment.shadowScore);
   const comparisonStatus =
-    assessment.referencePlayers === 0
+    assessment.shadowScore === null
       ? "Trainer only"
       : assessment.scoreRatio === null
         ? "Collecting"
@@ -668,10 +666,6 @@ export default function GameClient() {
           : assessment.scoreRatio >= 0.95
             ? "Level"
             : "Behind";
-  const raceLabel =
-    assessment.referencePlayers > 1
-      ? `Race avg. (${assessment.referencePlayers})`
-      : "Race bot";
   const activePlayer = game.players[game.activeIndex];
   const isViewedPlayerActive = viewedPlayer.id === activePlayer.id;
   const rollKey = game.phase === "roll" ? `${game.rngSeed}-${game.round}-${game.activeIndex}` : null;
@@ -1000,11 +994,11 @@ export default function GameClient() {
 
         <aside className="secondary-panel" aria-label="Analysis and activity">
           <section className="strength-card">
-            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Race comparison</h3></div><span className="provisional">Provisional · Signal v2</span></div>
+            <div className="card-title"><div><p className="eyebrow">Live analysis</p><h3>Shadow comparison</h3></div><span className="provisional">Provisional · Signal v3</span></div>
             <div className="rating-line"><strong>{scoreRatio}</strong><div><span>{comparisonStatus}</span><small>score ratio</small></div></div>
             <div className="score-comparison" aria-label="Current score comparison">
               <div><span>You</span><strong>{assessment.playerScore}</strong></div>
-              <div><span>{raceLabel}</span><strong>{raceScore}</strong></div>
+              <div><span>{assessment.shadowFinished ? "Race shadow · final" : "Race shadow"}</span><strong>{shadowScore}</strong></div>
             </div>
             {lastAssessment && (
               <div className={`move-review ${lastAssessment.quality < 0.55 ? "warning" : ""}`}>
@@ -1013,7 +1007,7 @@ export default function GameClient() {
                 <small>{lastAssessment.chosen === lastAssessment.best ? `Best: ${lastAssessment.best}` : `Played ${lastAssessment.chosen} · best ${lastAssessment.best}`}</small>
               </div>
             )}
-            <p className="method-note">Signal v2 divides your current score by the average current score of the Race-to-Lock bots at this table, so it can exceed 100%. Move review also uses Race-to-Lock. It is not a population rating.</p>
+            <p className="method-note">Signal v3 compares your score with an Expert Race-to-Lock shadow that starts from the same seed in your seat and plays a parallel table. It never affects your game, and the ratio can exceed 100%. Move review also uses Race-to-Lock.</p>
           </section>
 
           <section className="activity-card">
@@ -1022,7 +1016,7 @@ export default function GameClient() {
           </section>
         </aside>
       </div>
-      <footer><span>Rules-aligned standard Qwixx engine</span><span>State v1 · command architecture ready for online rooms</span></footer>
+      <footer><span>Rules-aligned standard Qwixx engine</span><span>State v3 · command architecture ready for online rooms</span></footer>
       <EndgameOverlay game={game} tableMode={false} onNewGame={() => setNewGameOpen(true)} />
       <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={startGame} />
       <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />

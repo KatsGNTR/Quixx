@@ -451,6 +451,65 @@ test("local multiplayer moves validate with sequence and actor metadata", () => 
   assert.equal(payload.moves[0].command.type, "roll");
 });
 
+test("trainer moves validate with a deterministic Race shadow", () => {
+  const initial = createGame({ humanCount: 1, botCount: 1, seed: 224 });
+  const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
+  const payload = parseGameSyncPayload({
+    gameId,
+    writeToken,
+    mode: "trainer",
+    startedAt: "2026-08-01T12:00:00.000Z",
+    initialState: initial,
+    latestState: latest,
+    latestSequence: 1,
+    moves: [
+      {
+        sequence: 1,
+        command: { type: "roll", playerId: "human-1" },
+        actorKind: "human",
+        phase: "roll",
+        roundNumber: 1,
+        clientCreatedAt: "2026-08-01T12:00:01.000Z",
+      },
+    ],
+  });
+
+  assert.ok(payload?.initialState.shadowReference);
+  assert.deepEqual(
+    payload.latestState.shadowReference?.state.dice,
+    payload.latestState.dice,
+  );
+});
+
+test("sync validation rejects a forged Race shadow policy", () => {
+  const initial = createGame({ humanCount: 1, botCount: 1, seed: 226 });
+  const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
+  latest.shadowReference!.state.players[0].botStrategy = "heuristic-v2";
+
+  assert.equal(
+    parseGameSyncPayload({
+      gameId,
+      writeToken,
+      mode: "trainer",
+      startedAt: "2026-08-01T12:00:00.000Z",
+      initialState: initial,
+      latestState: latest,
+      latestSequence: 1,
+      moves: [
+        {
+          sequence: 1,
+          command: { type: "roll", playerId: "human-1" },
+          actorKind: "human",
+          phase: "roll",
+          roundNumber: 1,
+          clientCreatedAt: "2026-08-01T12:00:01.000Z",
+        },
+      ],
+    }),
+    null,
+  );
+});
+
 test("sync validation rejects mixed state versions", () => {
   const initial = createGame({ humanCount: 2, botCount: 0, seed: 225 });
   const latest = applyCommand(initial, { type: "roll", playerId: "human-1" });
