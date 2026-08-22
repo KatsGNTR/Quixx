@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { chatGPTUserFromHeaders } from "../lib/chatgpt-user.ts";
-import { decodeHistoryCursor } from "../lib/game-history-access.ts";
+import {
+  decodeHistoryCursor,
+  filterHistoryTrendGames,
+  type HistoryTrendGame,
+} from "../lib/game-history-access.ts";
 import {
   deleteOwnedCompletedGame,
   listOwnedCompletedGames,
+  listOwnedScoreTrends,
   loadOwnedCompletedGame,
+  mapHistoryTrendRows,
 } from "../lib/game-history-server.ts";
 import { buildGameSummary } from "../lib/game-history.ts";
 import { applyCommand, createGame, currentActor } from "../lib/qwixx.ts";
@@ -71,6 +77,58 @@ test("owner-scoped deletion reports cascaded child counts", async () => {
   });
 });
 
+test("score trends stay owner-scoped and select compact participant fields", async () => {
+  const calls: Array<{ query: string; values: unknown[] }> = [];
+  const sql = fakeSql((query, values) => {
+    calls.push({ query, values });
+    return [
+      trendRow(gameId, "trainer", 3, "2026-08-01T12:00:00.000Z", "Kasimir", "human", 71),
+      trendRow(gameId, "trainer", 3, "2026-08-01T12:00:00.000Z", "Race 1", "bot", 64),
+    ];
+  });
+
+  const response = await listOwnedScoreTrends(sql, "sites-owner-a");
+
+  assert.ok(calls[0].query.includes("owner_user_id"));
+  assert.ok(calls[0].query.includes("participant_name"));
+  assert.doesNotMatch(calls[0].query, /initial_state|latest_state|qwixx_game_moves|qwixx_game_snapshots/);
+  assert.ok(calls[0].values.includes("sites-owner-a"));
+  assert.deepEqual(response.games[0]?.players.map(({ name, score }) => ({ name, score })), [
+    { name: "Kasimir", score: 71 },
+    { name: "Race 1", score: 64 },
+  ]);
+});
+
+test("score trend mapping keeps the latest bound in chronological order", () => {
+  const rows = [
+    trendRow(thirdGameId, "local", 2, "2026-08-01T10:00:00.000Z", "Old", "human", 30),
+    trendRow(secondGameId, "trainer", 2, "2026-08-01T11:00:00.000Z", "Middle", "human", 40),
+    trendRow(gameId, "trainer", 2, "2026-08-01T12:00:00.000Z", "New", "human", 50),
+  ];
+
+  const response = mapHistoryTrendRows(rows, 2);
+
+  assert.equal(response.truncated, true);
+  assert.deepEqual(response.games.map((game) => game.gameId), [secondGameId, gameId]);
+  assert.equal(response.maxGames, 2);
+});
+
+test("score trend filters combine participant, mode, and table size", () => {
+  const games: HistoryTrendGame[] = [
+    trendGame(gameId, "trainer", 3, "Kasimir"),
+    trendGame(secondGameId, "trainer", 2, "Klaudia"),
+    trendGame(thirdGameId, "local", 3, "Kasimir"),
+  ];
+
+  const filtered = filterHistoryTrendGames(games, {
+    playerName: " kasimir ",
+    mode: "trainer",
+    playerCount: 3,
+  });
+
+  assert.deepEqual(filtered.map((game) => game.gameId), [gameId]);
+});
+
 function listRow(id: string, completedAt: string, withState = false) {
   const initialState = createGame({ humanCount: 2, botCount: 0, seed: 509 });
   const actor = currentActor(initialState);
@@ -88,6 +146,44 @@ function listRow(id: string, completedAt: string, withState = false) {
     completed_at: completedAt,
     final_stats: buildGameSummary(latestState),
     ...(withState ? { initial_state: initialState, latest_state: latestState } : {}),
+  };
+}
+
+function trendRow(
+  id: string,
+  mode: "trainer" | "local",
+  playerCount: number,
+  completedAt: string,
+  name: string,
+  kind: "human" | "bot",
+  score: number,
+) {
+  return {
+    id,
+    mode,
+    player_count: playerCount,
+    completed_at: completedAt,
+    participant_name: name,
+    participant_kind: kind,
+    participant_score: score,
+  };
+}
+
+function trendGame(
+  id: string,
+  mode: "trainer" | "local",
+  playerCount: number,
+  playerName: string,
+): HistoryTrendGame {
+  return {
+    gameId: id,
+    mode,
+    playerCount,
+    completedAt: "2026-08-01T12:00:00.000Z",
+    players: [
+      { name: playerName, kind: "human", score: 50 },
+      { name: "Race 1", kind: "bot", score: 45 },
+    ],
   };
 }
 

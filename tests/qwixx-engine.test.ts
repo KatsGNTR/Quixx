@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  advanceAutomationsWithTrace,
   advanceBots,
   advanceBotsWithTrace,
   applyCommand,
@@ -22,6 +23,10 @@ function roll(game: ReturnType<typeof createGame>) {
   return applyCommand(game, { type: "roll", playerId: game.players[game.activeIndex].id });
 }
 
+function exhaustRows(player: ReturnType<typeof createGame>["players"][number]) {
+  for (const row of Object.values(player.rows)) row.marks = Array.from({ length: 11 }, (_, index) => index);
+}
+
 test("passing both actions gives the active player one penalty", () => {
   let game = createGame({ humanCount: 1, botCount: 0, seed: 11 });
   game = roll(game);
@@ -30,6 +35,84 @@ test("passing both actions gives the active player one penalty", () => {
   game = applyCommand(game, { type: "pass", playerId: "human-1" });
   assert.equal(game.players[0].penalties, 1);
   assert.equal(game.round, 2);
+});
+
+test("unavailable human actions auto-pass and collapse an empty active turn to Fail", () => {
+  const game = roll(createGame({ humanCount: 1, botCount: 0, seed: 12 }));
+  exhaustRows(game.players[0]);
+
+  const result = advanceAutomationsWithTrace(game);
+
+  assert.deepEqual(result.steps.map((step) => step.command), [
+    { type: "pass", playerId: "human-1" },
+    { type: "pass", playerId: "human-1" },
+  ]);
+  assert.deepEqual(result.notices.map((notice) => notice.outcome), ["failed"]);
+  assert.equal(result.notices[0]?.phase, "color");
+  assert.equal(result.state.players[0].penalties, 1);
+  assert.equal(result.state.phase, "roll");
+});
+
+test("an unavailable colored action skips without a penalty after a white mark", () => {
+  const game = createGame({ humanCount: 1, botCount: 0, seed: 13 });
+  game.phase = "color";
+  game.activeMarkedThisTurn = true;
+  exhaustRows(game.players[0]);
+
+  const result = advanceAutomationsWithTrace(game);
+
+  assert.deepEqual(result.steps.map((step) => step.command), [
+    { type: "pass", playerId: "human-1" },
+  ]);
+  assert.equal(result.notices[0]?.outcome, "skipped");
+  assert.equal(result.notices[0]?.phase, "color");
+  assert.equal(result.state.players[0].penalties, 0);
+});
+
+test("automatic resolution clears consecutive unavailable white actions", () => {
+  const game = roll(createGame({ humanCount: 2, botCount: 0, seed: 14 }));
+  for (const player of game.players) exhaustRows(player);
+
+  const result = advanceAutomationsWithTrace(game);
+
+  assert.deepEqual(result.steps.map((step) => step.command), [
+    { type: "pass", playerId: "human-1" },
+    { type: "pass", playerId: "human-2" },
+    { type: "pass", playerId: "human-1" },
+  ]);
+  assert.deepEqual(
+    result.notices.map(({ playerId, outcome }) => ({ playerId, outcome })),
+    [
+      { playerId: "human-2", outcome: "skipped" },
+      { playerId: "human-1", outcome: "failed" },
+    ],
+  );
+});
+
+test("an unavailable simultaneous white action skips without waiting for another human", () => {
+  const game = roll(createGame({ humanCount: 2, botCount: 0, seed: 16 }));
+  exhaustRows(game.players[1]);
+  assert.ok(legalOptions(game, "human-1").some((option) => option.type === "mark"));
+
+  const result = advanceAutomationsWithTrace(game);
+
+  assert.deepEqual(result.steps.map((step) => step.command), [
+    { type: "pass", playerId: "human-2" },
+  ]);
+  assert.deepEqual(result.state.whitePending, [0]);
+  assert.equal(result.notices[0]?.playerId, "human-2");
+  assert.equal(result.notices[0]?.outcome, "skipped");
+});
+
+test("automatic resolution stops when a human has a legal mark", () => {
+  const game = roll(createGame({ humanCount: 1, botCount: 0, seed: 15 }));
+  assert.ok(legalOptions(game, "human-1").some((option) => option.type === "mark"));
+
+  const result = advanceAutomationsWithTrace(game);
+
+  assert.equal(result.state, game);
+  assert.deepEqual(result.steps, []);
+  assert.deepEqual(result.notices, []);
 });
 
 test("a mark cannot move backward in a row", () => {
@@ -65,6 +148,50 @@ test("players receive distinct matte accents and optional names", () => {
   });
   assert.deepEqual(game.players.map((player) => player.name), ["Lin", "Player 2", "Mara"]);
   assert.deepEqual(game.players.map((player) => player.accent), ["plum", "teal", "ochre"]);
+});
+
+test("random starting seats are deterministic and opt-in", () => {
+  const stable = createGame({ humanCount: 1, botCount: 2, seed: 31 });
+  const first = createGame({ humanCount: 1, botCount: 2, seed: 31, randomizeStart: true });
+  const second = createGame({ humanCount: 1, botCount: 2, seed: 31, randomizeStart: true });
+
+  assert.equal(stable.activeIndex, 0);
+  assert.equal(stable.rngSeed, 31);
+  assert.equal(first.activeIndex, second.activeIndex);
+  assert.equal(first.rngSeed, second.rngSeed);
+  assert.equal(first.events[0]?.text, `${first.players[first.activeIndex].name} starts as the active player.`);
+});
+
+test("random starting seats can select every seat at two, three, and four player tables", () => {
+  for (const playerCount of [2, 3, 4]) {
+    const seats = new Set<number>();
+    for (let seed = 1; seed <= 512; seed += 1) {
+      seats.add(createGame({
+        humanCount: playerCount,
+        botCount: 0,
+        seed,
+        randomizeStart: true,
+      }).activeIndex);
+    }
+    assert.deepEqual(seats, new Set(Array.from({ length: playerCount }, (_, index) => index)));
+  }
+});
+
+test("a bot-first randomized trainer opening retains its command trace", () => {
+  let initial = createGame({ humanCount: 1, botCount: 2, seed: 1, randomizeStart: true });
+  for (let seed = 2; initial.players[initial.activeIndex].kind !== "bot"; seed += 1) {
+    initial = createGame({ humanCount: 1, botCount: 2, seed, randomizeStart: true });
+  }
+
+  const openingBot = initial.players[initial.activeIndex];
+  const result = advanceAutomationsWithTrace(initial);
+
+  assert.equal(openingBot.kind, "bot");
+  assert.deepEqual(result.steps[0]?.command, { type: "roll", playerId: openingBot.id });
+  assert.equal(result.steps[0]?.beforePhase, "roll");
+  assert.equal(result.steps[0]?.beforeRound, 1);
+  assert.equal(result.state.phase, "white");
+  assert.equal(currentActor(result.state)?.kind, "human");
 });
 
 test("multiple players can lock the same row during the simultaneous white action", () => {

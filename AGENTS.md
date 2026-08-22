@@ -30,6 +30,12 @@ Before cross-cutting work, read:
   `training-signal-v4` is the uncapped current human-score to fixed-table Race
   seat-shadow score ratio; the point difference is shown alongside it and
   `heuristic-v2` remains available as a benchmark policy.
+- Live trainer and local setup draws a seeded random first active seat. Engine,
+  replay, simulation, and benchmark callers remain deterministic and opt in
+  explicitly when they need randomized starts.
+- A human phase with no legal mark is advanced by a canonical automatic `pass`;
+  it remains ordered and persistable. `Fail` is presentation for the existing
+  active-player penalty, not a separate rule or command.
 - `training-signal-v4` is explicitly provisional and is not a population
   rating. Do not publish `human-strength-v1-candidate` until every AP-05 data
   and evaluation gate passes.
@@ -53,8 +59,8 @@ Before cross-cutting work, read:
 | Rules and bots | `lib/qwixx.ts` | Serializable state, commands, rules, policies |
 | History client | `lib/game-history-client.ts` | XHR acknowledgements, beacon safety copies, ordered retry, snapshots |
 | History validation | `lib/game-history.ts` | Payload validation and final summaries |
-| History access and replay | `lib/game-history-access.ts`, `lib/game-history-server.ts`, `lib/game-replay.ts` | Owner scoping, pagination, export, replay validation |
-| History UI | `app/history/` | Private archive, replay controls, export, deletion |
+| History access and replay | `lib/game-history-access.ts`, `lib/game-history-server.ts`, `lib/game-replay.ts` | Owner scoping, pagination, bounded trends, export, replay validation |
+| History UI | `app/history/` | Private score trends, archive, replay controls, export, deletion |
 | History APIs | `app/api/games/sync/route.ts`, `app/api/history/` | Idempotent writes and owner-scoped reads/mutations |
 | Database | `db/`, `drizzle/` | Neon/Drizzle schema and migrations |
 | Simulation | `python/src/qwixx_sim/` | Vectorized NumPy research simulator |
@@ -90,15 +96,15 @@ Before cross-cutting work, read:
 
 ## Current operational state
 
-Last verified: 2026-08-02.
+Last verified: 2026-08-22.
 
 - Authoritative GitHub repository: `https://github.com/KatsGNTR/Quixx.git`,
   default branch `main`, public visibility.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 24, recorded by tag
-  `prod-sites-v24`.
+- Current saved Sites release: version 25, recorded by tag
+  `prod-sites-v25`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -124,8 +130,14 @@ Last verified: 2026-08-02.
 - Completed history is owner-scoped and rate-limited. Commands drive replay;
   validated snapshots only accelerate it. Per-game export and cascading
   deletion are live.
+- History score trends read only owner-scoped compact final-score fields from
+  the newest 500 retained games; name, mode, and table-size filters are local to
+  the signed-in History page.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
+- Human actions with no legal mark now persist an automatic pass and display
+  `Skipped` or penalty-bearing `Fail` feedback. Live setup randomizes the first
+  active seat from a recorded seed, including complete bot-first openings.
 - The Sites runtime has `DATABASE_URL` configured as a secret.
 - An isolated Neon reset-from-parent recovery drill passed on 2026-08-01; its
   disposable branch was deleted after verification.

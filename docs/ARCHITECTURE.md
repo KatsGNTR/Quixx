@@ -31,10 +31,11 @@ and bot policies. It has no React or browser dependency.
 - the browser trainer and standard local-game layout;
 - the dedicated full-screen iPad table mode for two to four humans.
 
-All accepted state transitions go through the engine. Bot turns use
-`advanceBotsWithTrace` so every bot command is logged like a human command.
-UI layout rules and approved responsive changes are documented in
-[`UI.md`](UI.md).
+All accepted state transitions go through the engine. The live product uses
+`advanceAutomationsWithTrace` to combine bot commands with human passes that
+have no legal mark. Each step still calls `applyCommand` and is recorded like a
+manual human command. UI layout rules and approved responsive changes are
+documented in [`UI.md`](UI.md).
 
 Important engine features for future online play:
 
@@ -42,6 +43,11 @@ Important engine features for future online play:
 - `pendingWhiteLocks` accumulates same-roll locks before the colored phase;
 - states and commands are JSON-serializable;
 - deterministic seeds support tests, replay, and matched tournaments.
+
+Game creation keeps seat zero as its deterministic default. Live setup opts
+into a seeded first-seat draw and persists the resulting `activeIndex` and
+advanced RNG state in the true initial state. A bot-first opening is traced only
+after the recorder owns that initial state.
 
 ## Bot policies
 
@@ -128,12 +134,14 @@ Database idempotency makes duplicate delivery safe.
 statistics. See [`DATABASE.md`](DATABASE.md) for the schema, replay rules, and
 privacy boundaries.
 
-`app/api/history/` exposes authenticated completed-game list, detail, export,
-and deletion routes. They derive the owner from the stable trusted Sites user
-ID, never from caller input. List queries select only bounded summary fields;
-commands, state, and snapshots load on detail demand. Enumeration-prone routes
-use a per-owner database rate limit, and direct lookups fail closed with the
-same response for missing and foreign games.
+`app/api/history/` exposes authenticated completed-game list, score-trend,
+detail, export, and deletion routes. They derive the owner from the stable
+trusted Sites user ID, never from caller input. List queries select only bounded
+summary fields. The trend query expands only participant name, kind, and score
+from at most 501 recent summaries, then returns the newest 500 games in
+chronological order. Commands, state, and snapshots load on detail demand.
+Enumeration-prone routes use a per-owner database rate limit, and direct
+lookups fail closed with the same response for missing and foreign games.
 
 `lib/game-replay.ts` validates the contiguous command stream and stored final
 state through the shared engine. Only snapshots that exactly match a

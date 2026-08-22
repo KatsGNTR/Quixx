@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import {
-  advanceBots,
-  advanceBotsWithTrace,
+  advanceAutomationsWithTrace,
   applyCommand,
+  type AutomaticTurnNotice,
   COLORS,
   Color,
   createGame,
@@ -152,10 +152,12 @@ function MiniRows({ player, lockedRows }: { player: GameState["players"][number]
 
 function NewGameDialog({
   open,
+  required = false,
   onClose,
   onStart,
 }: {
   open: boolean;
+  required?: boolean;
   onClose: () => void;
   onStart: (humans: number, bots: number, difficulty: Difficulty, names: string[], startInTableMode: boolean) => void;
 }) {
@@ -171,14 +173,14 @@ function NewGameDialog({
   }
   if (!open) return null;
   return (
-    <div className="dialog-backdrop" role="presentation" onMouseDown={onClose}>
+    <div className="dialog-backdrop" role="presentation" onMouseDown={() => !required && onClose()}>
       <section className="dialog" role="dialog" aria-modal="true" aria-labelledby="new-game-title" onMouseDown={(event) => event.stopPropagation()}>
         <div className="dialog-head">
           <div>
             <p className="eyebrow">Match setup</p>
             <h2 id="new-game-title">Start a new game</h2>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close dialog">×</button>
+          {!required && <button className="icon-button" onClick={onClose} aria-label="Close dialog">×</button>}
         </div>
         <div className="segmented" aria-label="Game mode">
           <button className={mode === "training" ? "active" : ""} onClick={() => setMode("training")}>
@@ -246,7 +248,7 @@ function NewGameDialog({
           className="primary-button"
           onClick={() => onStart(mode === "training" ? 1 : humans, mode === "training" ? bots : 0, difficulty, names.slice(0, visibleHumans), mode === "local")}
         >
-          {mode === "local" ? "Start iPad table" : "Start game"}
+          Start game
         </button>
       </section>
     </div>
@@ -400,6 +402,38 @@ function EndgameOverlay({
       ) : (
         <EndgameSummary game={game} onDismiss={dismiss} onNewGame={startAgain} />
       )}
+    </div>
+  );
+}
+
+function TurnResolutionOverlay({
+  game,
+  notice,
+  tableMode,
+}: {
+  game: GameState;
+  notice: AutomaticTurnNotice | null;
+  tableMode: boolean;
+}) {
+  if (!notice) return <span className="sr-only" aria-live="polite" />;
+  const playerIndex = game.players.findIndex((player) => player.id === notice.playerId);
+  const direction = tableMode && playerIndex >= 0 && game.players.length >= 2
+    ? TABLE_DIRECTIONS[game.players.length as 2 | 3 | 4]?.[playerIndex]
+    : null;
+  const label = notice.outcome === "failed" ? "Fail" : "Skipped";
+
+  return (
+    <div
+      className={`turn-resolution-overlay ${notice.outcome} ${direction ? `direction-${direction}` : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-label={`${notice.playerName}: ${label}`}
+    >
+      <div className="turn-resolution-copy">
+        <span>{notice.playerName}</span>
+        <strong>{label}</strong>
+        <small>{notice.outcome === "failed" ? "Fehlwurf" : `${notice.phase} action`}</small>
+      </div>
     </div>
   );
 }
@@ -632,17 +666,19 @@ function IpadTable({
 }
 
 export default function GameClient() {
-  const [game, setGame] = useState(() => advanceBots(createGame({ seed: 0x51a7c0de })));
+  const [game, setGame] = useState(() => createGame({ seed: 0x51a7c0de }));
   const gameRef = useRef(game);
   const historyRef = useRef<GameHistoryRecorder | null>(null);
   const historyGenerationRef = useRef(0);
   const [historyStatus, setHistoryStatus] =
     useState<GameHistorySyncStatus>("waiting");
-  const [newGameOpen, setNewGameOpen] = useState(false);
+  const [newGameOpen, setNewGameOpen] = useState(true);
+  const [hasStarted, setHasStarted] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [tableMode, setTableMode] = useState(false);
   const [readyRollKey, setReadyRollKey] = useState<string | null>(null);
   const [isRolling, setIsRolling] = useState(false);
+  const [turnNotices, setTurnNotices] = useState<AutomaticTurnNotice[]>([]);
   const actor = currentActor(game);
   const legal = actor ? legalOptions(game, actor.id) : [];
   const viewedPlayer = actor?.kind === "human" ? actor : game.players[0];
@@ -695,7 +731,6 @@ export default function GameClient() {
   }
 
   useEffect(() => {
-    replaceHistoryRecorder(gameRef.current, "trainer");
     const flushOnPageHide = () => historyRef.current?.flushOnPageHide();
     const retryPendingHistory = () => historyRef.current?.retryNow();
     const retryWhenVisible = () => {
@@ -719,6 +754,14 @@ export default function GameClient() {
     const timer = window.setTimeout(() => setReadyRollKey(rollKey), 950);
     return () => window.clearTimeout(timer);
   }, [rollKey]);
+
+  useEffect(() => {
+    if (!turnNotices[0]) return;
+    const timer = window.setTimeout(() => {
+      setTurnNotices((current) => current.slice(1));
+    }, 950);
+    return () => window.clearTimeout(timer);
+  }, [turnNotices]);
 
   const legalCells = new Set(
     legal.filter((option) => option.type === "mark").map((option) => `${option.color}-${option.value}`),
@@ -744,7 +787,7 @@ export default function GameClient() {
     const firstState = applyCommand(current, command);
     if (firstState === current) return;
 
-    const botResult = advanceBotsWithTrace(firstState);
+    const automationResult = advanceAutomationsWithTrace(firstState);
     historyRef.current?.record([
       {
         command,
@@ -752,10 +795,13 @@ export default function GameClient() {
         beforeRound: current.round,
         state: firstState,
       },
-      ...botResult.steps,
+      ...automationResult.steps,
     ]);
-    gameRef.current = botResult.state;
-    setGame(botResult.state);
+    gameRef.current = automationResult.state;
+    setGame(automationResult.state);
+    if (automationResult.notices.length > 0) {
+      setTurnNotices((currentNotices) => [...currentNotices, ...automationResult.notices]);
+    }
   }
 
   function submitForPlayer(playerId: string, color?: Color, value?: number) {
@@ -805,12 +851,23 @@ export default function GameClient() {
   }
 
   function startGame(humanCount: number, botCount: number, difficulty: Difficulty, humanNames: string[], startInTableMode: boolean) {
-    const next = advanceBots(createGame({ humanCount, botCount, difficulty, humanNames }));
-    gameRef.current = next;
-    replaceHistoryRecorder(next, botCount > 0 ? "trainer" : "local");
-    setGame(next);
+    const initial = createGame({
+      humanCount,
+      botCount,
+      difficulty,
+      humanNames,
+      seed: randomGameSeed(),
+      randomizeStart: true,
+    });
+    replaceHistoryRecorder(initial, botCount > 0 ? "trainer" : "local");
+    const opening = advanceAutomationsWithTrace(initial);
+    if (opening.steps.length > 0) historyRef.current?.record(opening.steps);
+    gameRef.current = opening.state;
+    setGame(opening.state);
     setIsRolling(false);
     setReadyRollKey(null);
+    setTurnNotices(opening.notices);
+    setHasStarted(true);
     setNewGameOpen(false);
     if (startInTableMode) enterTableMode();
     else exitTableMode();
@@ -842,7 +899,8 @@ export default function GameClient() {
           onNewGame={() => setNewGameOpen(true)}
         />
         <EndgameOverlay game={game} tableMode onNewGame={() => setNewGameOpen(true)} />
-        <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={startGame} />
+        <TurnResolutionOverlay game={game} notice={turnNotices[0] ?? null} tableMode />
+        <NewGameDialog open={newGameOpen} required={!hasStarted} onClose={() => setNewGameOpen(false)} onStart={startGame} />
         <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
       </>
     );
@@ -1025,8 +1083,15 @@ export default function GameClient() {
       </div>
       <footer><span>Rules-aligned standard Qwixx engine</span><span>State v4 · command architecture ready for online rooms</span></footer>
       <EndgameOverlay game={game} tableMode={false} onNewGame={() => setNewGameOpen(true)} />
-      <NewGameDialog open={newGameOpen} onClose={() => setNewGameOpen(false)} onStart={startGame} />
+      <TurnResolutionOverlay game={game} notice={turnNotices[0] ?? null} tableMode={false} />
+      <NewGameDialog open={newGameOpen} required={!hasStarted} onClose={() => setNewGameOpen(false)} onStart={startGame} />
       <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </main>
   );
+}
+
+function randomGameSeed(): number {
+  const values = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(values);
+  return values[0] || 1;
 }
