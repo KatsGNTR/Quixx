@@ -11,6 +11,7 @@ table size.
 - Priority: P1
 - State: Complete
 - Completed: 2026-08-22
+- Refined: 2026-08-22 — player-local continuous game sequences
 - Product surface: Authenticated History
 - Schema impact: None
 
@@ -31,10 +32,12 @@ state, identity metadata, or credentials.
   participant kind, and final score from the existing summary data.
 - Bound the result to the most recent 500 completed games and report when the
   result is truncated.
-- Plot chronological filtered games with filtered-game number on the x-axis
-  and final score on the y-axis.
-- Draw one named series per participant name and kind so the selected human can
-  be compared with bots or local opponents.
+- Plot each participant's own chronological completed-game number on the
+  x-axis and final score on the y-axis.
+- Give every completed game for that participant exactly one adjacent point
+  and connect consecutive points into one continuous result line.
+- Draw one named series per participant name and kind. Selecting a player name
+  shows only that player's series; the all-names view keeps separate lines.
 - Provide filters for participant name, all/training/local mode, and all/2/3/4
   players.
 - Keep empty, loading, error, and no-filter-match states explicit.
@@ -55,6 +58,11 @@ state, identity metadata, or credentials.
 - The database query does not select states, commands, snapshots, identity
   fields, emails, or tokens.
 - Filters can be combined and update the x-axis numbering and plotted series.
+- A participant's first matching completed game is point 1, the second is
+  point 2, and so on, even when other participants have games in between.
+- Every plotted point is a real completed-game score and consecutive points
+  for the same participant are connected without gaps in that participant's
+  game-number sequence.
 - Training games show the human and bot scores from the same filtered games.
 - Local games remain available through the mode filter.
 - Two-, three-, and four-player filters use total table size.
@@ -79,9 +87,11 @@ state, identity metadata, or credentials.
 - Its bounded Neon query expands only `final_stats.players` and returns game
   ID, mode, completion time, table size, participant name/kind, and score for
   the latest 500 completed games.
-- `ScoreTrendChart` renders a dependency-free chronological point-and-line
-  chart with combined name, mode, and table-size filters, visible legends,
-  textual range/count context, and a screen-reader data table.
+- `ScoreTrendChart` renders a dependency-free chronological result line per
+  participant. Each line numbers only that participant's completed games,
+  gives each game one point, and connects adjacent results. Combined name,
+  mode, and table-size filters, visible legends, textual context, and a
+  screen-reader data table remain available.
 - Deleting a selected game removes its trend point from the current page state.
 - Query-mapping, truncation, combined-filter, compact-projection, and rendered
   History regressions are automated.
@@ -90,8 +100,9 @@ state, identity metadata, or credentials.
 
 - **Database egress:** flatten only the required fields and enforce a fixed
   recent-game bound.
-- **Misleading connected lines:** keep visible point markers and do not invent
-  values for absent participants.
+- **Misleading connected lines:** number games independently per participant,
+  keep visible point markers, and never invent values for games that
+  participant did not play.
 - **Name collisions:** identify a series by participant kind plus normalized
   display name and label the kind in the legend.
 - **Chart-only accessibility:** include semantic filters, a summary, and a
