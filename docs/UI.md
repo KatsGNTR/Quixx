@@ -100,11 +100,15 @@ opened.
 - Present versioned JSON export and permanent deletion as game-scoped actions;
   deletion requires confirmation.
 - Place the private score-trend chart before the archive/detail grid. Give each
-  participant one continuous chronological result line: their first matching
-  completed game is point 1, their second is point 2, and every later game adds
-  exactly one adjacent point. Plot final score on the y-axis and that
-  participant-local completed-game number on the x-axis. Selecting a name
-  shows only that player's line; retain trainer/local and table-size filters.
+  participant a chronological score series: their first matching completed
+  game is point 1, their second is point 2, and every later game adds exactly
+  one point. Plot observed scores as unconnected dots and show a straight
+  least-squares regression line when at least two games exist. Selecting a name
+  shows only that player's series; retain trainer/local and table-size filters.
+- For a selected player, show average score, regression slope, actual and
+  neutral expected win rate, and actual and neutral expected average rank.
+  Explain that neutral expectation comes only from table size, tied wins are
+  split, tied ranks use average positions, and lower rank is better.
 - Limit trends to the newest 500 retained completed games and state when the
   result is truncated. Provide loading, error, empty, and no-filter-match states
   plus a textual range/count summary, legend, and screen-reader data table.

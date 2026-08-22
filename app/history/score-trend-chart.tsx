@@ -3,8 +3,11 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import {
   buildHistoryTrendSeries,
+  calculateHistoryTrendMetrics,
   filterHistoryTrendGames,
+  fitHistoryTrendRegression,
   type HistoryTrendGame,
+  type HistoryTrendMetrics,
   type HistoryTrendResponse,
 } from "@/lib/game-history-access";
 
@@ -18,7 +21,8 @@ const SERIES_COLORS = [
   "#477c45",
   "#765a43",
 ];
-const PLOT_HEIGHT_RATIO = 5 / 12;
+const PLOT_WIDTH = 1_200;
+const PLOT_HEIGHT = 500;
 
 type SeriesStyle = CSSProperties & { "--series-color": string };
 
@@ -54,6 +58,12 @@ export default function ScoreTrendChart({
       playerCount: playerCount === "all" ? null : Number(playerCount),
     }),
     [games, mode, playerCount, playerName],
+  );
+  const selectedMetrics = useMemo(
+    () => playerName === "all"
+      ? null
+      : calculateHistoryTrendMetrics(filteredGames, playerName),
+    [filteredGames, playerName],
   );
 
   return (
@@ -96,7 +106,7 @@ export default function ScoreTrendChart({
       </div>
 
       <p className="trend-explainer">
-        Each line follows one player through completed games. Every game is one point, in chronological order.
+        Dots are completed-game scores; each straight line is the least-squares trend. Select a player to see averages, win rate, and rank.
       </p>
 
       {status === "loading" && <TrendMessage title="Loading score trends…" copy="Collecting compact final scores from your private archive." />}
@@ -110,6 +120,9 @@ export default function ScoreTrendChart({
       )}
       {status === "ready" && games.length > 0 && filteredGames.length === 0 && (
         <TrendMessage title="No matching games" copy="Change one or more filters to include another part of your history." />
+      )}
+      {status === "ready" && selectedMetrics && playerName !== "all" && (
+        <TrendMetrics playerName={playerName} metrics={selectedMetrics} />
       )}
       {status === "ready" && filteredGames.length > 0 && (
         <ScorePlot
@@ -132,7 +145,14 @@ function ScorePlot({
   truncated: boolean;
 }) {
   const series = buildHistoryTrendSeries(games, selectedPlayerName);
-  const scores = series.flatMap((entry) => entry.points.map((point) => point.score));
+  const plottedSeries = series.map((entry) => ({
+    entry,
+    regression: fitHistoryTrendRegression(entry.points),
+  }));
+  const scores = plottedSeries.flatMap(({ entry, regression }) => [
+    ...entry.points.map((point) => point.score),
+    ...(regression ? [regression.startScore, regression.endScore] : []),
+  ]);
   const maxGameCount = Math.max(...series.map((entry) => entry.points.length));
   if (series.length === 0 || scores.length === 0 || maxGameCount < 1) return null;
   const yMin = Math.floor(Math.min(0, ...scores) / 10) * 10;
@@ -146,6 +166,8 @@ function ScorePlot({
     ? 50
     : 7 + ((gameNumber - 1) / (maxGameCount - 1)) * 90;
   const yPosition = (score: number) => 7 + ((yMax - score) / (yMax - yMin)) * 84;
+  const svgX = (gameNumber: number) => xPosition(gameNumber) * (PLOT_WIDTH / 100);
+  const svgY = (score: number) => yPosition(score) * (PLOT_HEIGHT / 100);
 
   return (
     <div className="score-plot-wrap">
@@ -153,7 +175,7 @@ function ScorePlot({
         <span>Completed game number per player →</span>
         <strong>{yMin} to {yMax} points</strong>
       </div>
-      <div className="score-plot" role="img" aria-label={`${series.length} player score ${series.length === 1 ? "line" : "lines"}, with one point per completed game in chronological order, ranging from ${Math.min(...scores)} to ${Math.max(...scores)} points.`}>
+      <div className="score-plot" role="img" aria-label={`${series.length} player score series, with one dot per completed game and a least-squares regression line when at least two games are available.`}>
         {yTicks.map((tick, index) => (
           <div className="score-grid-line" style={{ top: `${7 + index * 21}%` }} key={`${tick}-${index}`}>
             <span>{tick}</span>
@@ -162,40 +184,38 @@ function ScorePlot({
         {xTicks.map((tick) => (
           <span className="score-x-tick" style={{ left: `${xPosition(tick)}%` }} key={tick}>{tick}</span>
         ))}
-        {series.map((entry, seriesIndex) => {
+        {plottedSeries.map(({ entry, regression }, seriesIndex) => {
           const style = { "--series-color": SERIES_COLORS[seriesIndex % SERIES_COLORS.length] } as SeriesStyle;
           return (
-            <div className="score-series" style={style} key={entry.key}>
-              {entry.points.slice(1).map((point, index) => {
-                const previous = entry.points[index];
-                const left = xPosition(previous.gameNumber);
-                const top = yPosition(previous.score);
-                const dx = xPosition(point.gameNumber) - left;
-                const dy = yPosition(point.score) - top;
-                const scaledDy = dy * PLOT_HEIGHT_RATIO;
-                return (
-                  <i
-                    className="score-segment"
-                    style={{
-                      left: `${left}%`,
-                      top: `${top}%`,
-                      width: `${Math.hypot(dx, scaledDy)}%`,
-                      transform: `rotate(${Math.atan2(scaledDy, dx)}deg)`,
-                    }}
-                    key={`${previous.gameId}-${point.gameId}`}
-                    aria-hidden="true"
-                  />
-                );
-              })}
-              {entry.points.map((point, pointIndex) => (
-                <span
-                  className="score-point"
-                  style={{ left: `${xPosition(point.gameNumber)}%`, top: `${yPosition(point.score)}%` }}
-                  title={`${entry.name}, completed game ${point.gameNumber}: ${point.score} points`}
-                  key={`${point.gameId}-${pointIndex}`}
+            <svg
+              className="score-series"
+              viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`}
+              preserveAspectRatio="none"
+              style={style}
+              key={entry.key}
+              aria-hidden="true"
+            >
+              {regression && (
+                <line
+                  className="score-regression-line"
+                  x1={svgX(1)}
+                  y1={svgY(regression.startScore)}
+                  x2={svgX(entry.points.length)}
+                  y2={svgY(regression.endScore)}
                 />
+              )}
+              {entry.points.map((point, pointIndex) => (
+                <circle
+                  className="score-point"
+                  cx={svgX(point.gameNumber)}
+                  cy={svgY(point.score)}
+                  r="7"
+                  key={`${point.gameId}-${pointIndex}`}
+                >
+                  <title>{`${entry.name}, completed game ${point.gameNumber}: ${point.score} points`}</title>
+                </circle>
               ))}
-            </div>
+            </svg>
           );
         })}
       </div>
@@ -221,6 +241,70 @@ function ScorePlot({
       </table>
     </div>
   );
+}
+
+function TrendMetrics({
+  playerName,
+  metrics,
+}: {
+  playerName: string;
+  metrics: HistoryTrendMetrics;
+}) {
+  const trend = metrics.scoreSlope;
+  const trendCopy = trend === null
+    ? "Need 2 games"
+    : `${trend >= 0 ? "+" : ""}${trend.toFixed(1)} pts / game`;
+
+  return (
+    <div className="trend-metrics-wrap" aria-label={`${playerName} performance summary`}>
+      <div className="trend-metrics">
+        <MetricCard label="Average score" value={metrics.averageScore.toFixed(1)} detail={`${metrics.gameCount} completed games`} />
+        <MetricCard
+          label="Win rate"
+          value={formatPercent(metrics.actualWinRate)}
+          detail={`Expected ${formatPercent(metrics.expectedWinRate)}`}
+        />
+        <MetricCard
+          label="Average rank"
+          value={metrics.averageRank.toFixed(2)}
+          detail={`Expected ${metrics.expectedRank.toFixed(2)} · lower is better`}
+        />
+        <MetricCard
+          label="Score trend"
+          value={trendCopy}
+          detail="Linear regression slope"
+          tone={trend === null ? "neutral" : trend >= 0 ? "positive" : "negative"}
+        />
+      </div>
+      <p>
+        Expected values use an equal-chance baseline for each table size. Tied wins are split; tied ranks use average positions.
+      </p>
+    </div>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  detail,
+  tone = "neutral",
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  tone?: "neutral" | "positive" | "negative";
+}) {
+  return (
+    <article className={`trend-metric ${tone}`}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{detail}</small>
+    </article>
+  );
+}
+
+function formatPercent(value: number): string {
+  return `${(value * 100).toFixed(1)}%`;
 }
 
 function TrendMessage({ title, copy, children }: { title: string; copy: string; children?: React.ReactNode }) {

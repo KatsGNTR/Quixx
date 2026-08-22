@@ -146,7 +146,9 @@ The History score-trend query is capped at the newest 501 owner-scoped
 completed sessions so it can report truncation and return at most 500. It
 expands only mode, completion time, total player count, participant name/kind,
 and final score from `final_stats`; commands, states, snapshots, owner metadata,
-emails, and tokens are not selected. This read path uses the existing schema.
+emails, and tokens are not selected. Regression, average score, neutral
+table-size expectations, win share, and average rank are derived in the client
+from those compact rows. This read path uses the existing schema.
 
 ## Calibration extraction
 

@@ -103,8 +103,8 @@ Last verified: 2026-08-22.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 26, recorded by tag
-  `prod-sites-v26`.
+- Current saved Sites release: version 27, recorded by tag
+  `prod-sites-v27`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -132,8 +132,11 @@ Last verified: 2026-08-22.
   deletion are live.
 - History score trends read only owner-scoped compact final-score fields from
   the newest 500 retained games; name, mode, and table-size filters are local to
-  the signed-in History page. Each participant line uses that participant's own
-  chronological completed-game numbers, with exactly one point per game.
+  the signed-in History page. Each participant uses their own chronological
+  completed-game numbers, with one observed point per game and a least-squares
+  trend line. A selected participant receives client-derived average-score,
+  slope, neutral expected-win, actual-win, expected-rank, and actual-rank
+  metrics with explicit fractional tie handling.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
 - Human actions with no legal mark now persist an automatic pass and display

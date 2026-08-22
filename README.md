@@ -74,9 +74,10 @@ management token is included in the browser bundle or repository.
   counts.
 - Stable owner attribution from trusted Sites identity headers.
 - Private, cursor-paginated completed-game history with detail-on-demand.
-- A private score-trend chart with one chronological point per completed game
-  in each player's continuous result line, filtered by participant name,
-  trainer/local mode, and two-, three-, or four-player table size.
+- A private score-trend chart with one chronological point per completed game,
+  a least-squares regression line, and selected-player metrics for average
+  score, score slope, actual/neutral win rate, and actual/neutral average rank;
+  filters cover participant name, trainer/local mode, and table size.
 - Deterministic replay, per-game JSON export, and owner-scoped deletion.
 - Local table games belong to the signed-in host; anonymous games remain
   outside account history.

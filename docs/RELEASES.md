@@ -28,11 +28,12 @@ included.
 | 23 | `prod-sites-v23` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Deterministic full-table Race-shadow comparison, state-version 1/2/3 replay and shadow-forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
 | 24 | `prod-sites-v24` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | Fixed-table Race Seat Shadow, state-version 1/2/3/4 replay and Seat-Shadow forgery regressions, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
 | 25 | `prod-sites-v25` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-07 canonical automatic passes and Skip/Fail feedback, AP-08 bounded owner-scoped score trends, AP-09 deterministic randomized starts, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
-| 26 | `prod-sites-v26` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-08 participant-local completed-game numbering with one connected score point per game, full TypeScript/Python tests, production artifact and private deployment verification | Current |
+| 26 | `prod-sites-v26` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-08 participant-local completed-game numbering with one connected score point per game, full TypeScript/Python tests, production artifact and private deployment verification | Superseded, rollback candidate |
+| 27 | `prod-sites-v27` | `0000_smooth_sheva_callister.sql`, `0001_sour_silver_centurion.sql`, `0002_nasty_lenny_balinger.sql` | AP-08 observed score dots, participant-local least-squares regression, selected-player score/win/rank metrics, full TypeScript/Python tests, production artifact and private deployment verification | Current |
 
 The GitHub release for each tag is the detailed completion record. Sites
-Version 25 retains the immediately preceding production source and archive and
-is the rollback candidate for version 26.
+Version 26 retains the immediately preceding production source and archive and
+is the rollback candidate for version 27.
 
 ## Recording a release
 

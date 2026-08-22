@@ -4,8 +4,10 @@ import test from "node:test";
 import { chatGPTUserFromHeaders } from "../lib/chatgpt-user.ts";
 import {
   buildHistoryTrendSeries,
+  calculateHistoryTrendMetrics,
   decodeHistoryCursor,
   filterHistoryTrendGames,
+  fitHistoryTrendRegression,
   type HistoryTrendGame,
 } from "../lib/game-history-access.ts";
 import {
@@ -170,6 +172,62 @@ test("score trend series use each player's own consecutive completed-game number
   const race = allSeries.find((entry) => entry.name === "Race 1");
   assert.deepEqual(klaudia?.points.map((point) => point.gameNumber), [1, 2]);
   assert.deepEqual(race?.points.map((point) => point.gameNumber), [1, 2]);
+});
+
+test("score trend regression fits the player's chronological scores", () => {
+  const series = buildHistoryTrendSeries([
+    {
+      ...trendGame(gameId, "trainer", 2, "Kasimir"),
+      completedAt: "2026-08-01T10:00:00.000Z",
+      players: [{ name: "Kasimir", kind: "human", score: 100 }],
+    },
+    {
+      ...trendGame(secondGameId, "trainer", 2, "Kasimir"),
+      completedAt: "2026-08-01T11:00:00.000Z",
+      players: [{ name: "Kasimir", kind: "human", score: 110 }],
+    },
+  ], "Kasimir")[0];
+
+  assert.equal(fitHistoryTrendRegression(series.points)?.slope, 10);
+  assert.equal(fitHistoryTrendRegression(series.points)?.startScore, 100);
+  assert.equal(fitHistoryTrendRegression(series.points)?.endScore, 110);
+  assert.equal(fitHistoryTrendRegression(series.points.slice(0, 1)), null);
+});
+
+test("score trend metrics compare outcomes with neutral table-size expectations", () => {
+  const games: HistoryTrendGame[] = [
+    {
+      gameId,
+      mode: "trainer",
+      playerCount: 2,
+      completedAt: "2026-08-01T10:00:00.000Z",
+      players: [
+        { name: "Kasimir", kind: "human", score: 100 },
+        { name: "Race 1", kind: "bot", score: 100 },
+      ],
+    },
+    {
+      gameId: secondGameId,
+      mode: "local",
+      playerCount: 3,
+      completedAt: "2026-08-01T11:00:00.000Z",
+      players: [
+        { name: "Klaudia", kind: "human", score: 100 },
+        { name: "Kasimir", kind: "human", score: 90 },
+        { name: "Guest", kind: "human", score: 90 },
+      ],
+    },
+  ];
+
+  const metrics = calculateHistoryTrendMetrics(games, "Kasimir");
+  assert.ok(metrics);
+  assert.equal(metrics.gameCount, 2);
+  assert.equal(metrics.averageScore, 95);
+  assert.equal(metrics.scoreSlope, -10);
+  assert.equal(metrics.actualWinRate, 0.25);
+  assert.ok(Math.abs(metrics.expectedWinRate - (0.5 + 1 / 3) / 2) < 1e-12);
+  assert.equal(metrics.averageRank, 2);
+  assert.equal(metrics.expectedRank, 1.75);
 });
 
 function listRow(id: string, completedAt: string, withState = false) {

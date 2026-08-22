@@ -146,7 +146,11 @@ lookups fail closed with the same response for missing and foreign games.
 The History client groups those compact scores into participant-local series.
 Each real completed-game score receives the next consecutive game number for
 that participant, so another player's intervening game cannot create a gap or
-an invented point in the line.
+an invented point. Client-side least-squares regression summarizes the score
+direction without joining raw observations. Selected-player descriptive
+metrics reuse the same compact rows: average score and slope are empirical;
+expected win rate (`1 / table size`) and expected rank
+(`(table size + 1) / 2`) are explicitly neutral equal-chance baselines.
 
 `lib/game-replay.ts` validates the contiguous command stream and stored final
 state through the shared engine. Only snapshots that exactly match a

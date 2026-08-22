@@ -613,6 +613,15 @@ html:has(.ipad-shell), body:has(.ipad-shell) { width: 100%; height: 100%; overfl
 .trend-filters label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
 .trend-filters select { min-width: 0; padding: 9px 10px; border: 1px solid var(--rule); border-radius: 7px; background: white; color: var(--ink); font: inherit; font-size: 10px; letter-spacing: 0; text-transform: none; }
 .trend-explainer { margin: -4px 0 14px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.trend-metrics-wrap { margin: 0 0 16px; }
+.trend-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.trend-metric { min-width: 0; padding: 11px 12px; display: grid; gap: 4px; border: 1px solid var(--rule); border-radius: 9px; background: rgba(255,255,255,.62); }
+.trend-metric > span { color: var(--muted); font-size: 8px; font-weight: 850; letter-spacing: .06em; text-transform: uppercase; }
+.trend-metric > strong { overflow-wrap: anywhere; font-size: clamp(16px, 2vw, 23px); line-height: 1; letter-spacing: -.035em; }
+.trend-metric > small { color: var(--muted); font-size: 8px; line-height: 1.35; }
+.trend-metric.positive > strong { color: #2f756e; }
+.trend-metric.negative > strong { color: #ae3732; }
+.trend-metrics-wrap > p { margin: 7px 0 0; color: var(--muted); font-size: 8px; line-height: 1.45; }
 .trend-message { min-height: 220px; display: grid; place-content: center; justify-items: center; padding: 26px; text-align: center; }
 .trend-message > strong { font-size: 18px; letter-spacing: -.025em; }
 .trend-message p { max-width: 430px; margin: 7px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
@@ -625,9 +634,9 @@ html:has(.ipad-shell), body:has(.ipad-shell) { width: 100%; height: 100%; overfl
 .score-grid-line { height: 1px; position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in srgb, var(--rule) 78%, transparent); }
 .score-grid-line > span { width: 38px; position: absolute; left: 0; top: -7px; padding-right: 7px; transform: translateX(-100%); color: var(--muted); font-size: 8px; text-align: right; }
 .score-x-tick { position: absolute; bottom: 4px; transform: translateX(-50%); color: var(--muted); font-size: 8px; }
-.score-series { position: absolute; inset: 0; pointer-events: none; }
-.score-segment { height: 2px; position: absolute; transform-origin: left center; border-radius: 99px; background: var(--series-color); opacity: .64; }
-.score-point { width: 9px; height: 9px; position: absolute; transform: translate(-50%, -50%); border: 2px solid white; border-radius: 50%; background: var(--series-color); box-shadow: 0 1px 5px rgba(18,24,32,.22); pointer-events: auto; }
+.score-series { width: 100%; height: 100%; position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.score-regression-line { stroke: var(--series-color); stroke-width: 2.5; stroke-linecap: round; opacity: .78; vector-effect: non-scaling-stroke; }
+.score-point { fill: var(--series-color); stroke: white; stroke-width: 2; filter: drop-shadow(0 1px 2px rgba(18,24,32,.28)); pointer-events: all; vector-effect: non-scaling-stroke; }
 .score-series-legend { display: flex; flex-wrap: wrap; gap: 7px 14px; padding-left: 44px; }
 .score-series-legend > span { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 800; }
 .score-series-legend i { width: 8px; height: 8px; border-radius: 50%; background: var(--series-color); }
@@ -693,6 +702,7 @@ html:has(.ipad-shell), body:has(.ipad-shell) { width: 100%; height: 100%; overfl
 @media (max-width: 980px) {
   .history-intro, .history-grid { grid-template-columns: 1fr; }
   .history-replay-panel { min-height: 460px; }
+  .trend-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 620px) {
@@ -703,6 +713,7 @@ html:has(.ipad-shell), body:has(.ipad-shell) { width: 100%; height: 100%; overfl
   .history-workspace { padding: 22px 12px 36px; }
   .history-intro { gap: 16px; }
   .history-list-panel, .history-replay-panel { padding: 12px; }
+  .trend-metrics { grid-template-columns: 1fr; }
   .replay-heading { align-items: flex-start; }
   .history-game-actions { display: grid; }
   .replay-status-line { grid-template-columns: repeat(3, 1fr); }
