@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { chatGPTUserFromHeaders } from "../lib/chatgpt-user.ts";
 import {
+  buildHistoryTrendSeries,
   decodeHistoryCursor,
   filterHistoryTrendGames,
   type HistoryTrendGame,
@@ -127,6 +128,48 @@ test("score trend filters combine participant, mode, and table size", () => {
   });
 
   assert.deepEqual(filtered.map((game) => game.gameId), [gameId]);
+});
+
+test("score trend series use each player's own consecutive completed-game numbers", () => {
+  const games: HistoryTrendGame[] = [
+    {
+      ...trendGame(gameId, "trainer", 2, "Kasimir"),
+      completedAt: "2026-08-01T10:00:00.000Z",
+      players: [
+        { name: "Kasimir", kind: "human", score: 100 },
+        { name: "Race 1", kind: "bot", score: 62 },
+      ],
+    },
+    {
+      ...trendGame(secondGameId, "local", 2, "Klaudia"),
+      completedAt: "2026-08-01T11:00:00.000Z",
+      players: [
+        { name: "Klaudia", kind: "human", score: 74 },
+        { name: "Kasimir", kind: "human", score: 110 },
+      ],
+    },
+    {
+      ...trendGame(thirdGameId, "trainer", 2, "Klaudia"),
+      completedAt: "2026-08-01T12:00:00.000Z",
+      players: [
+        { name: "Klaudia", kind: "human", score: 81 },
+        { name: "Race 1", kind: "bot", score: 69 },
+      ],
+    },
+  ];
+
+  const [kasimir] = buildHistoryTrendSeries(games, " kasimir ");
+  assert.equal(kasimir.name, "Kasimir");
+  assert.deepEqual(kasimir.points.map(({ gameNumber, score }) => ({ gameNumber, score })), [
+    { gameNumber: 1, score: 100 },
+    { gameNumber: 2, score: 110 },
+  ]);
+
+  const allSeries = buildHistoryTrendSeries(games);
+  const klaudia = allSeries.find((entry) => entry.name === "Klaudia");
+  const race = allSeries.find((entry) => entry.name === "Race 1");
+  assert.deepEqual(klaudia?.points.map((point) => point.gameNumber), [1, 2]);
+  assert.deepEqual(race?.points.map((point) => point.gameNumber), [1, 2]);
 });
 
 function listRow(id: string, completedAt: string, withState = false) {

@@ -143,6 +143,11 @@ chronological order. Commands, state, and snapshots load on detail demand.
 Enumeration-prone routes use a per-owner database rate limit, and direct
 lookups fail closed with the same response for missing and foreign games.
 
+The History client groups those compact scores into participant-local series.
+Each real completed-game score receives the next consecutive game number for
+that participant, so another player's intervening game cannot create a gap or
+an invented point in the line.
+
 `lib/game-replay.ts` validates the contiguous command stream and stored final
 state through the shared engine. Only snapshots that exactly match a
 command-derived state can accelerate seeking. `app/history/` owns replay

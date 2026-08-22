@@ -29,7 +29,8 @@ The following foundation is complete:
   per-game export, and cascading owner deletion;
 - automatic canonical passes for unavailable human actions with Skip/Fail
   feedback;
-- private filterable score trends over bounded completed-game summaries;
+- private filterable score trends with one consecutive point per completed
+  game in each participant's result line;
 - seeded random starting seats for live trainer and local setup;
 - OpenAI Sites production deployment;
 - GitHub source repository;
@@ -480,6 +481,17 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   they opt in explicitly.
 - Reason: Live players should not always open, while deterministic opt-in state
   preserves reproducibility and avoids silently shifting research baselines.
+
+### D-037 — Trend x-axis counts games per participant
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: Each History trend line uses the participant's own chronological
+  completed-game count. Every matching completed game contributes exactly one
+  adjacent point; selecting a name hides other participant series.
+- Reason: The chart is meant to show a player's score progression from their
+  game 1 to game 2 and onward. A global table-game index creates misleading
+  gaps whenever that participant did not appear in another stored game.
 
 ## Planning rules
 

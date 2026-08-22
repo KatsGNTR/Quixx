@@ -2,6 +2,7 @@
 
 import { type CSSProperties, useMemo, useState } from "react";
 import {
+  buildHistoryTrendSeries,
   filterHistoryTrendGames,
   type HistoryTrendGame,
   type HistoryTrendResponse,
@@ -94,6 +95,10 @@ export default function ScoreTrendChart({
         </label>
       </div>
 
+      <p className="trend-explainer">
+        Each line follows one player through completed games. Every game is one point, in chronological order.
+      </p>
+
       {status === "loading" && <TrendMessage title="Loading score trends…" copy="Collecting compact final scores from your private archive." />}
       {status === "error" && (
         <TrendMessage title="Score trends unavailable" copy={error ?? "Please try again."}>
@@ -107,41 +112,55 @@ export default function ScoreTrendChart({
         <TrendMessage title="No matching games" copy="Change one or more filters to include another part of your history." />
       )}
       {status === "ready" && filteredGames.length > 0 && (
-        <ScorePlot games={filteredGames} truncated={data?.truncated === true} />
+        <ScorePlot
+          games={filteredGames}
+          selectedPlayerName={playerName === "all" ? null : playerName}
+          truncated={data?.truncated === true}
+        />
       )}
     </section>
   );
 }
 
-function ScorePlot({ games, truncated }: { games: HistoryTrendGame[]; truncated: boolean }) {
-  const series = buildSeries(games);
-  const scores = games.flatMap((game) => game.players.map((player) => player.score));
+function ScorePlot({
+  games,
+  selectedPlayerName,
+  truncated,
+}: {
+  games: HistoryTrendGame[];
+  selectedPlayerName: string | null;
+  truncated: boolean;
+}) {
+  const series = buildHistoryTrendSeries(games, selectedPlayerName);
+  const scores = series.flatMap((entry) => entry.points.map((point) => point.score));
+  const maxGameCount = Math.max(...series.map((entry) => entry.points.length));
+  if (series.length === 0 || scores.length === 0 || maxGameCount < 1) return null;
   const yMin = Math.floor(Math.min(0, ...scores) / 10) * 10;
   let yMax = Math.ceil(Math.max(10, ...scores) / 10) * 10;
   if (yMin === yMax) yMax = yMin + 10;
   const yTicks = Array.from({ length: 5 }, (_, index) =>
     Math.round(yMax - (index / 4) * (yMax - yMin)),
   );
-  const xTicks = [...new Set([1, Math.ceil(games.length / 2), games.length])];
-  const xPosition = (gameIndex: number) => games.length === 1
+  const xTicks = [...new Set([1, Math.ceil(maxGameCount / 2), maxGameCount])];
+  const xPosition = (gameNumber: number) => maxGameCount === 1
     ? 50
-    : 7 + (gameIndex / (games.length - 1)) * 90;
+    : 7 + ((gameNumber - 1) / (maxGameCount - 1)) * 90;
   const yPosition = (score: number) => 7 + ((yMax - score) / (yMax - yMin)) * 84;
 
   return (
     <div className="score-plot-wrap">
       <div className="score-plot-summary">
-        <span>Game number →</span>
+        <span>Completed game number per player →</span>
         <strong>{yMin} to {yMax} points</strong>
       </div>
-      <div className="score-plot" role="img" aria-label={`Final scores across ${games.length} chronological filtered games, ranging from ${Math.min(...scores)} to ${Math.max(...scores)} points.`}>
+      <div className="score-plot" role="img" aria-label={`${series.length} player score ${series.length === 1 ? "line" : "lines"}, with one point per completed game in chronological order, ranging from ${Math.min(...scores)} to ${Math.max(...scores)} points.`}>
         {yTicks.map((tick, index) => (
           <div className="score-grid-line" style={{ top: `${7 + index * 21}%` }} key={`${tick}-${index}`}>
             <span>{tick}</span>
           </div>
         ))}
         {xTicks.map((tick) => (
-          <span className="score-x-tick" style={{ left: `${xPosition(tick - 1)}%` }} key={tick}>{tick}</span>
+          <span className="score-x-tick" style={{ left: `${xPosition(tick)}%` }} key={tick}>{tick}</span>
         ))}
         {series.map((entry, seriesIndex) => {
           const style = { "--series-color": SERIES_COLORS[seriesIndex % SERIES_COLORS.length] } as SeriesStyle;
@@ -149,9 +168,9 @@ function ScorePlot({ games, truncated }: { games: HistoryTrendGame[]; truncated:
             <div className="score-series" style={style} key={entry.key}>
               {entry.points.slice(1).map((point, index) => {
                 const previous = entry.points[index];
-                const left = xPosition(previous.gameIndex);
+                const left = xPosition(previous.gameNumber);
                 const top = yPosition(previous.score);
-                const dx = xPosition(point.gameIndex) - left;
+                const dx = xPosition(point.gameNumber) - left;
                 const dy = yPosition(point.score) - top;
                 const scaledDy = dy * PLOT_HEIGHT_RATIO;
                 return (
@@ -163,7 +182,7 @@ function ScorePlot({ games, truncated }: { games: HistoryTrendGame[]; truncated:
                       width: `${Math.hypot(dx, scaledDy)}%`,
                       transform: `rotate(${Math.atan2(scaledDy, dx)}deg)`,
                     }}
-                    key={`${previous.gameIndex}-${point.gameIndex}`}
+                    key={`${previous.gameId}-${point.gameId}`}
                     aria-hidden="true"
                   />
                 );
@@ -171,9 +190,9 @@ function ScorePlot({ games, truncated }: { games: HistoryTrendGame[]; truncated:
               {entry.points.map((point, pointIndex) => (
                 <span
                   className="score-point"
-                  style={{ left: `${xPosition(point.gameIndex)}%`, top: `${yPosition(point.score)}%` }}
-                  title={`Game ${point.gameIndex + 1}: ${entry.name} scored ${point.score}`}
-                  key={`${point.gameIndex}-${pointIndex}`}
+                  style={{ left: `${xPosition(point.gameNumber)}%`, top: `${yPosition(point.score)}%` }}
+                  title={`${entry.name}, completed game ${point.gameNumber}: ${point.score} points`}
+                  key={`${point.gameId}-${pointIndex}`}
                 />
               ))}
             </div>
@@ -190,42 +209,17 @@ function ScorePlot({ games, truncated }: { games: HistoryTrendGame[]; truncated:
       {truncated && <p className="trend-limit-note">Showing the newest 500 retained games.</p>}
       <table className="sr-only">
         <caption>Filtered score trend data</caption>
-        <thead><tr><th>Game</th><th>Mode</th><th>Players</th><th>Participant</th><th>Kind</th><th>Score</th></tr></thead>
+        <thead><tr><th>Participant</th><th>Completed game</th><th>Mode</th><th>Players</th><th>Kind</th><th>Score</th></tr></thead>
         <tbody>
-          {games.flatMap((game, gameIndex) => game.players.map((player, playerIndex) => (
-            <tr key={`${game.gameId}-${playerIndex}`}>
-              <td>{gameIndex + 1}</td><td>{game.mode}</td><td>{game.playerCount}</td>
-              <td>{player.name}</td><td>{player.kind}</td><td>{player.score}</td>
+          {series.flatMap((entry) => entry.points.map((point) => (
+            <tr key={`${entry.key}-${point.gameId}`}>
+              <td>{entry.name}</td><td>{point.gameNumber}</td><td>{point.mode}</td><td>{point.playerCount}</td>
+              <td>{entry.kind}</td><td>{point.score}</td>
             </tr>
           )))}
         </tbody>
       </table>
     </div>
-  );
-}
-
-function buildSeries(games: HistoryTrendGame[]) {
-  const byParticipant = new Map<string, {
-    key: string;
-    name: string;
-    kind: "human" | "bot";
-    points: Array<{ gameIndex: number; score: number }>;
-  }>();
-  games.forEach((game, gameIndex) => {
-    for (const player of game.players) {
-      const key = `${player.kind}:${player.name.toLocaleLowerCase()}`;
-      const entry = byParticipant.get(key) ?? {
-        key,
-        name: player.name,
-        kind: player.kind,
-        points: [],
-      };
-      entry.points.push({ gameIndex, score: player.score });
-      byParticipant.set(key, entry);
-    }
-  });
-  return [...byParticipant.values()].sort((left, right) =>
-    Number(left.kind === "bot") - Number(right.kind === "bot") || left.name.localeCompare(right.name),
   );
 }
 

@@ -69,6 +69,22 @@ export interface HistoryTrendFilters {
   playerCount: number | null;
 }
 
+export interface HistoryTrendSeriesPoint {
+  gameId: string;
+  gameNumber: number;
+  completedAt: string;
+  mode: GameMode;
+  playerCount: number;
+  score: number;
+}
+
+export interface HistoryTrendSeries {
+  key: string;
+  name: string;
+  kind: "human" | "bot";
+  points: HistoryTrendSeriesPoint[];
+}
+
 export interface HistoryMove {
   sequence: number;
   command: GameCommand;
@@ -131,6 +147,49 @@ export function filterHistoryTrendGames(
     (playerName === null || game.players.some((player) =>
       player.name.toLocaleLowerCase() === playerName,
     )),
+  );
+}
+
+/**
+ * Builds one chronological result line per participant. Game numbers are local
+ * to the participant, so every completed game in that player's filtered
+ * history becomes the next adjacent point on the line.
+ */
+export function buildHistoryTrendSeries(
+  games: HistoryTrendGame[],
+  playerName: string | null = null,
+): HistoryTrendSeries[] {
+  const selectedName = playerName?.trim().toLocaleLowerCase() || null;
+  const byParticipant = new Map<string, HistoryTrendSeries>();
+  const chronologicalGames = [...games].sort((left, right) =>
+    left.completedAt.localeCompare(right.completedAt) || left.gameId.localeCompare(right.gameId),
+  );
+
+  for (const game of chronologicalGames) {
+    for (const player of game.players) {
+      const normalizedName = player.name.toLocaleLowerCase();
+      if (selectedName !== null && normalizedName !== selectedName) continue;
+      const key = `${player.kind}:${normalizedName}`;
+      const entry = byParticipant.get(key) ?? {
+        key,
+        name: player.name,
+        kind: player.kind,
+        points: [],
+      };
+      entry.points.push({
+        gameId: game.gameId,
+        gameNumber: entry.points.length + 1,
+        completedAt: game.completedAt,
+        mode: game.mode,
+        playerCount: game.playerCount,
+        score: player.score,
+      });
+      byParticipant.set(key, entry);
+    }
+  }
+
+  return [...byParticipant.values()].sort((left, right) =>
+    Number(left.kind === "bot") - Number(right.kind === "bot") || left.name.localeCompare(right.name),
   );
 }
 
