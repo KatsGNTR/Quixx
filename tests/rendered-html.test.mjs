@@ -107,5 +107,6 @@ test("renders private score-trend filters and an accessible loading state", asyn
   assert.match(html, />Players</);
   assert.match(html, /Loading score trends/);
   assert.match(html, /Training and local/);
-  assert.match(html, /Every game is one point, in chronological order/);
+  assert.match(html, /Dots are completed-game scores/);
+  assert.match(html, /least-squares trend/);
 });

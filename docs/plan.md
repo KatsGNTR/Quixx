@@ -29,8 +29,8 @@ The following foundation is complete:
   per-game export, and cascading owner deletion;
 - automatic canonical passes for unavailable human actions with Skip/Fail
   feedback;
-- private filterable score trends with one consecutive point per completed
-  game in each participant's result line;
+- private filterable score trends with one observed point per completed game,
+  a participant-local least-squares trend, and neutral comparison metrics;
 - seeded random starting seats for live trainer and local setup;
 - OpenAI Sites production deployment;
 - GitHub source repository;
@@ -485,13 +485,30 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-037 — Trend x-axis counts games per participant
 
 - Date: 2026-08-22
-- Status: Accepted
+- Status: Superseded by D-038
 - Decision: Each History trend line uses the participant's own chronological
   completed-game count. Every matching completed game contributes exactly one
   adjacent point; selecting a name hides other participant series.
 - Reason: The chart is meant to show a player's score progression from their
   game 1 to game 2 and onward. A global table-game index creates misleading
   gaps whenever that participant did not appear in another stored game.
+
+### D-038 — Score trends separate observations from estimates
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: Each participant keeps one observed dot per chronological completed
+  game, but raw observations are not connected. With at least two games the UI
+  draws an ordinary least-squares score regression against that participant's
+  game number. Selecting one participant also shows average score, regression
+  slope, actual versus neutral expected win rate, and actual versus neutral
+  expected rank. The expected baselines are averaged per game as `1 / table
+  size` for wins and `(table size + 1) / 2` for rank. Tied winners split one win
+  equally and tied ranks use the average occupied position.
+- Reason: Raw connectors can imply meaningful movement between sparse game
+  observations. A regression line answers the trend question directly, while
+  explicit neutral baselines make mixed table sizes comparable without
+  claiming a population rating or opponent-strength model.
 
 ## Planning rules
 

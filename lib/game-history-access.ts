@@ -85,6 +85,23 @@ export interface HistoryTrendSeries {
   points: HistoryTrendSeriesPoint[];
 }
 
+export interface HistoryTrendRegression {
+  slope: number;
+  intercept: number;
+  startScore: number;
+  endScore: number;
+}
+
+export interface HistoryTrendMetrics {
+  gameCount: number;
+  averageScore: number;
+  scoreSlope: number | null;
+  actualWinRate: number;
+  expectedWinRate: number;
+  averageRank: number;
+  expectedRank: number;
+}
+
 export interface HistoryMove {
   sequence: number;
   command: GameCommand;
@@ -151,9 +168,9 @@ export function filterHistoryTrendGames(
 }
 
 /**
- * Builds one chronological result line per participant. Game numbers are local
- * to the participant, so every completed game in that player's filtered
- * history becomes the next adjacent point on the line.
+ * Builds one chronological result series per participant. Game numbers are
+ * local to the participant, so every completed game in that player's filtered
+ * history becomes the next observation.
  */
 export function buildHistoryTrendSeries(
   games: HistoryTrendGame[],
@@ -191,6 +208,88 @@ export function buildHistoryTrendSeries(
   return [...byParticipant.values()].sort((left, right) =>
     Number(left.kind === "bot") - Number(right.kind === "bot") || left.name.localeCompare(right.name),
   );
+}
+
+export function fitHistoryTrendRegression(
+  points: HistoryTrendSeriesPoint[],
+): HistoryTrendRegression | null {
+  if (points.length < 2) return null;
+  const meanX = points.reduce((total, point) => total + point.gameNumber, 0) / points.length;
+  const meanY = points.reduce((total, point) => total + point.score, 0) / points.length;
+  const denominator = points.reduce(
+    (total, point) => total + (point.gameNumber - meanX) ** 2,
+    0,
+  );
+  if (denominator === 0) return null;
+  const slope = points.reduce(
+    (total, point) => total + (point.gameNumber - meanX) * (point.score - meanY),
+    0,
+  ) / denominator;
+  const intercept = meanY - slope * meanX;
+  return {
+    slope,
+    intercept,
+    startScore: intercept + slope,
+    endScore: intercept + slope * points.length,
+  };
+}
+
+/**
+ * Computes player-level descriptive metrics from real filtered game results.
+ * Expected values are neutral equal-chance baselines derived only from table
+ * size. Tied wins are split and ranks use the average occupied tie positions.
+ */
+export function calculateHistoryTrendMetrics(
+  games: HistoryTrendGame[],
+  playerName: string,
+): HistoryTrendMetrics | null {
+  const normalizedName = playerName.trim().toLocaleLowerCase();
+  if (!normalizedName) return null;
+  const chronologicalGames = [...games].sort((left, right) =>
+    left.completedAt.localeCompare(right.completedAt) || left.gameId.localeCompare(right.gameId),
+  );
+  const results: Array<{
+    score: number;
+    winShare: number;
+    expectedWinShare: number;
+    rank: number;
+    expectedRank: number;
+  }> = [];
+
+  for (const game of chronologicalGames) {
+    const player = game.players.find((candidate) =>
+      candidate.name.toLocaleLowerCase() === normalizedName,
+    );
+    if (!player || game.players.length === 0) continue;
+    const scores = game.players.map((candidate) => candidate.score);
+    const topScore = Math.max(...scores);
+    const tiedWinners = scores.filter((score) => score === topScore).length;
+    const higherScores = scores.filter((score) => score > player.score).length;
+    const equalScores = scores.filter((score) => score === player.score).length;
+    const tableSize = game.playerCount > 0 ? game.playerCount : game.players.length;
+    results.push({
+      score: player.score,
+      winShare: player.score === topScore ? 1 / tiedWinners : 0,
+      expectedWinShare: 1 / tableSize,
+      rank: 1 + higherScores + (equalScores - 1) / 2,
+      expectedRank: (tableSize + 1) / 2,
+    });
+  }
+
+  if (results.length === 0) return null;
+  const series = buildHistoryTrendSeries(chronologicalGames, playerName)[0];
+  const regression = series ? fitHistoryTrendRegression(series.points) : null;
+  const average = (values: number[]) =>
+    values.reduce((total, value) => total + value, 0) / values.length;
+  return {
+    gameCount: results.length,
+    averageScore: average(results.map((result) => result.score)),
+    scoreSlope: regression?.slope ?? null,
+    actualWinRate: average(results.map((result) => result.winShare)),
+    expectedWinRate: average(results.map((result) => result.expectedWinShare)),
+    averageRank: average(results.map((result) => result.rank)),
+    expectedRank: average(results.map((result) => result.expectedRank)),
+  };
 }
 
 export function encodeHistoryCursor(cursor: HistoryCursor): string {
