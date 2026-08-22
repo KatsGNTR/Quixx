@@ -2,7 +2,7 @@
 
 ## Live topology
 
-Last verified: 2026-08-02.
+Last verified: 2026-08-22.
 
 | Concern | Current production |
 | --- | --- |
@@ -11,7 +11,7 @@ Last verified: 2026-08-02.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 24 (`prod-sites-v24`) |
+| Saved Sites release | Version 25 (`prod-sites-v25`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -256,12 +256,13 @@ policy; missing browser-only commands cannot be reconstructed.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 23 is the immediate source-compatible rollback candidate for
-version 24. It retains the historical full-table Race counterfactual rather
-than the fixed-table Seat Shadow. Its saved record retains a source commit plus
-a deployment archive. Rollback validation does not mutate production: confirm
-the version record and archive, compare its migration requirements, then deploy
-that saved version only when an incident decision calls for rollback.
+Sites version 24 is the immediate source-compatible rollback candidate for
+version 25. It retains the fixed-table Seat Shadow but not automatic unavailable
+passes, History score trends, or randomized live starting seats. Its saved
+record retains a source commit plus a deployment archive. Rollback validation
+does not mutate production: confirm the version record and archive, compare its
+migration requirements, then deploy that saved version only when an incident
+decision calls for rollback.
 
 ### Database recovery
 

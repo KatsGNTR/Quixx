@@ -9,19 +9,93 @@ import {
   type HistoryMove,
   type HistoryPage,
   type HistorySnapshot,
+  HISTORY_TREND_GAME_MAX,
+  type HistoryTrendGame,
+  type HistoryTrendResponse,
 } from "./game-history-access.ts";
 import type { GameState } from "./qwixx.ts";
 
 type HistorySql = ReturnType<typeof getSql>;
 
-export type HistoryRouteKey = "list" | "detail" | "export" | "delete";
+export type HistoryRouteKey = "list" | "trends" | "detail" | "export" | "delete";
 
 const RATE_LIMITS: Record<HistoryRouteKey, number> = {
   list: 60,
+  trends: 60,
   detail: 120,
   export: 30,
   delete: 20,
 };
+
+export async function listOwnedScoreTrends(
+  sql: HistorySql,
+  ownerUserId: string,
+): Promise<HistoryTrendResponse> {
+  const rowLimit = HISTORY_TREND_GAME_MAX + 1;
+  const rows = await sql`
+    WITH recent_games AS (
+      SELECT
+        id,
+        mode,
+        human_count + bot_count AS player_count,
+        completed_at,
+        final_stats
+      FROM qwixx_game_sessions
+      WHERE owner_user_id = ${ownerUserId}
+        AND status = 'completed'
+        AND completed_at IS NOT NULL
+        AND final_stats IS NOT NULL
+      ORDER BY completed_at DESC, id DESC
+      LIMIT ${rowLimit}
+    )
+    SELECT
+      recent_games.id,
+      recent_games.mode,
+      recent_games.player_count,
+      recent_games.completed_at,
+      participant.ordinality AS participant_order,
+      participant.value ->> 'name' AS participant_name,
+      participant.value ->> 'kind' AS participant_kind,
+      participant.value ->> 'score' AS participant_score
+    FROM recent_games
+    CROSS JOIN LATERAL jsonb_array_elements(recent_games.final_stats -> 'players')
+      WITH ORDINALITY AS participant(value, ordinality)
+    ORDER BY recent_games.completed_at ASC, recent_games.id ASC, participant.ordinality ASC
+  `;
+  return mapHistoryTrendRows(rows, HISTORY_TREND_GAME_MAX);
+}
+
+export function mapHistoryTrendRows(
+  rows: Array<Record<string, unknown>>,
+  maxGames = HISTORY_TREND_GAME_MAX,
+): HistoryTrendResponse {
+  const gamesById = new Map<string, HistoryTrendGame>();
+  for (const row of rows) {
+    const gameId = String(row.id);
+    let game = gamesById.get(gameId);
+    if (!game) {
+      game = {
+        gameId,
+        mode: row.mode as HistoryTrendGame["mode"],
+        playerCount: Number(row.player_count),
+        completedAt: toIso(row.completed_at),
+        players: [],
+      };
+      gamesById.set(gameId, game);
+    }
+    game.players.push({
+      name: String(row.participant_name),
+      kind: row.participant_kind === "bot" ? "bot" : "human",
+      score: Number(row.participant_score),
+    });
+  }
+  const allGames = [...gamesById.values()];
+  return {
+    games: allGames.slice(Math.max(0, allGames.length - maxGames)),
+    truncated: allGames.length > maxGames,
+    maxGames,
+  };
+}
 
 export async function claimLegacyHistory(
   sql: HistorySql,

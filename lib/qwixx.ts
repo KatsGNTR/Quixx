@@ -116,6 +116,19 @@ export interface BotAdvanceResult {
   steps: AppliedGameCommand[];
 }
 
+export interface AutomaticTurnNotice {
+  id: string;
+  playerId: string;
+  playerName: string;
+  phase: "white" | "color";
+  round: number;
+  outcome: "skipped" | "failed";
+}
+
+export interface AutomationAdvanceResult extends BotAdvanceResult {
+  notices: AutomaticTurnNotice[];
+}
+
 export interface GameConfig {
   humanCount?: number;
   botCount?: number;
@@ -123,6 +136,7 @@ export interface GameConfig {
   botStrategies?: BotStrategy[];
   humanNames?: string[];
   seed?: number;
+  randomizeStart?: boolean;
 }
 
 function emptyRows(): Record<Color, RowState> {
@@ -1009,6 +1023,76 @@ export function advanceBotsWithTrace(state: GameState): BotAdvanceResult {
   return { state: next, steps };
 }
 
+/**
+ * Advances bot commands and human actions that have no legal mark. Automatic
+ * human passes still travel through applyCommand so persistence and replay see
+ * the same canonical command stream as a manual pass.
+ */
+export function advanceAutomationsWithTrace(state: GameState): AutomationAdvanceResult {
+  let next = state;
+  const steps: AppliedGameCommand[] = [];
+  const notices: AutomaticTurnNotice[] = [];
+
+  for (let guard = 0; guard < 1_000; guard += 1) {
+    if (next.phase === "gameover") break;
+    const unavailableWhiteIndex = next.phase === "white"
+      ? next.whitePending.find((index) => {
+          const player = next.players[index];
+          return player?.kind === "human" &&
+            !legalOptions(next, player.id).some((option) => option.type === "mark");
+        })
+      : undefined;
+    const actor = unavailableWhiteIndex === undefined
+      ? currentActor(next)
+      : next.players[unavailableWhiteIndex];
+    if (!actor) break;
+
+    let command: GameCommand | null = null;
+    let automaticHumanPass = false;
+    if (actor.kind === "bot") {
+      command = botCommand(next);
+    } else if (
+      (next.phase === "white" || next.phase === "color") &&
+      !legalOptions(next, actor.id).some((option) => option.type === "mark")
+    ) {
+      command = { type: "pass", playerId: actor.id };
+      automaticHumanPass = true;
+    }
+
+    if (!command) break;
+    const beforePhase = next.phase;
+    const beforeRound = next.round;
+    const penaltiesBefore = actor.penalties;
+    const updated = applyCommand(next, command);
+    if (updated === next) break;
+    steps.push({ command, beforePhase, beforeRound, state: updated });
+
+    if (automaticHumanPass && (beforePhase === "white" || beforePhase === "color")) {
+      const updatedPlayer = updated.players.find((player) => player.id === actor.id);
+      const failed = (updatedPlayer?.penalties ?? penaltiesBefore) > penaltiesBefore;
+      if (failed) {
+        const priorSkip = notices.findIndex((notice) =>
+          notice.playerId === actor.id &&
+          notice.round === beforeRound &&
+          notice.phase === "white",
+        );
+        if (priorSkip >= 0) notices.splice(priorSkip, 1);
+      }
+      notices.push({
+        id: `${updated.eventSequence}-${beforeRound}-${beforePhase}-${actor.id}`,
+        playerId: actor.id,
+        playerName: actor.name,
+        phase: beforePhase,
+        round: beforeRound,
+        outcome: failed ? "failed" : "skipped",
+      });
+    }
+    next = updated;
+  }
+
+  return { state: next, steps, notices };
+}
+
 export function advanceBots(state: GameState): GameState {
   return advanceBotsWithTrace(state).state;
 }
@@ -1046,11 +1130,18 @@ export function createGame(config: GameConfig = {}): GameState {
     });
   }
   const initialSeed = (config.seed ?? Date.now()) >>> 0 || 1;
+  const [rngSeed, activeIndex] = config.randomizeStart && players.length > 1
+    ? (() => {
+        const [startSeed] = nextRandom(initialSeed);
+        const [next, unit] = nextRandom(startSeed);
+        return [next, Math.floor(unit * players.length)] as const;
+      })()
+    : [initialSeed, 0] as const;
   const assessments = Object.fromEntries(players.map((player) => [player.id, []]));
   const game: GameState = {
     version: 4,
     players,
-    activeIndex: 0,
+    activeIndex,
     round: 1,
     phase: "roll",
     dice: concealedDice([]),
@@ -1058,9 +1149,9 @@ export function createGame(config: GameConfig = {}): GameState {
     pendingWhiteLocks: [],
     whitePending: [],
     activeMarkedThisTurn: false,
-    rngSeed: initialSeed,
+    rngSeed,
     eventSequence: 1,
-    events: [{ id: 1, text: `${players[0].name} starts as the active player.` }],
+    events: [{ id: 1, text: `${players[activeIndex].name} starts as the active player.` }],
     assessments,
     winnerIds: [],
   };

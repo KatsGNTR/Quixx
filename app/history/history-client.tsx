@@ -13,8 +13,10 @@ import type {
   HistoryGame,
   HistoryListItem,
   HistoryPage,
+  HistoryTrendResponse,
 } from "@/lib/game-history-access";
 import { prepareReplay, replayStateAt } from "@/lib/game-replay";
+import ScoreTrendChart from "./score-trend-chart";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en", {
   dateStyle: "medium",
@@ -41,6 +43,9 @@ export default function HistoryClient() {
   const [playing, setPlaying] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [trendData, setTrendData] = useState<HistoryTrendResponse | null>(null);
+  const [trendStatus, setTrendStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [trendError, setTrendError] = useState<string | null>(null);
 
   async function loadPage(cursor: string | null, append: boolean) {
     if (append) setLoadingMore(true);
@@ -64,9 +69,27 @@ export default function HistoryClient() {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void loadPage(null, false), 0);
+    const timer = window.setTimeout(() => {
+      void loadPage(null, false);
+      void loadTrends();
+    }, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  async function loadTrends() {
+    setTrendStatus("loading");
+    setTrendError(null);
+    try {
+      const response = await fetch("/api/history/trends", { cache: "no-store" });
+      const body = (await response.json()) as HistoryTrendResponse & { error?: string };
+      if (!response.ok) throw new Error(body.error ?? "Could not load score trends.");
+      setTrendData(body);
+      setTrendStatus("ready");
+    } catch (error) {
+      setTrendError(error instanceof Error ? error.message : "Could not load score trends.");
+      setTrendStatus("error");
+    }
+  }
 
   async function openGame(gameId: string) {
     setPlaying(false);
@@ -118,6 +141,9 @@ export default function HistoryClient() {
       const body = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Could not delete the game.");
       setGames((current) => current.filter((game) => game.gameId !== selectedGame.gameId));
+      setTrendData((current) => current
+        ? { ...current, games: current.games.filter((game) => game.gameId !== selectedGame.gameId) }
+        : current);
       setSelectedGame(null);
       setPlaying(false);
       setDetailError(null);
@@ -142,6 +168,13 @@ export default function HistoryClient() {
           <small>Completed games are retained for up to 24 months unless you delete them first.</small>
         </aside>
       </section>
+
+      <ScoreTrendChart
+        data={trendData}
+        status={trendStatus}
+        error={trendError}
+        onRetry={() => void loadTrends()}
+      />
 
       <div className="history-grid">
         <section className="history-list-panel" aria-labelledby="history-list-title">

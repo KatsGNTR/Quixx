@@ -11,7 +11,7 @@ Python simulator.
 
 ## Current status
 
-As of 2026-08-02, the application is deployed on OpenAI Sites and production
+As of 2026-08-22, the application is deployed on OpenAI Sites and production
 game persistence is active on Neon Postgres. Trainer and local multiplayer
 games that contain at least one human are saved incrementally from their first
 accepted command. A compact status shows whether history is waiting, saving,
@@ -35,6 +35,11 @@ management token is included in the browser bundle or repository.
 ### Browser trainer
 
 - One human versus one, two, or three configurable bots.
+- A fresh seeded draw chooses the first active seat after `Start game`, so a
+  bot may open the match.
+- Human white or colored actions with no legal mark pass automatically with
+  `Skipped` feedback; an unavoidable no-mark active turn reports `Fail` and
+  applies the standard penalty.
 - Standard Qwixx scoring, penalties, row locking, and end-game behavior.
 - Legal-move guidance and the explicitly provisional `training-signal-v4`, an
   uncapped current-score ratio against an Expert Race-to-Lock Seat Shadow that
@@ -48,6 +53,7 @@ management token is included in the browser bundle or repository.
 ### Local table
 
 - Two to four human players.
+- A fresh seeded draw chooses the first roller without moving score sheets.
 - Browser layout plus a dedicated full-screen iPad table mode.
 - Manual dice flow and simultaneous white actions.
 - Local play remains independent of future online multiplayer transport.
@@ -68,6 +74,8 @@ management token is included in the browser bundle or repository.
   counts.
 - Stable owner attribution from trusted Sites identity headers.
 - Private, cursor-paginated completed-game history with detail-on-demand.
+- A private score-trend chart filtered by participant name, trainer/local mode,
+  and two-, three-, or four-player table size.
 - Deterministic replay, per-game JSON export, and owner-scoped deletion.
 - Local table games belong to the signed-in host; anonymous games remain
   outside account history.

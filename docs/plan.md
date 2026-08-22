@@ -4,7 +4,7 @@ This document is the single overview for future work and accepted decisions.
 Detailed scope, acceptance criteria, and verification live in one file per work
 package under `docs/ap/`.
 
-Last consolidated: 2026-08-02.
+Last consolidated: 2026-08-22.
 
 ## Current baseline
 
@@ -27,6 +27,10 @@ The following foundation is complete:
   batches;
 - authenticated completed-game history, deterministic replay, versioned
   per-game export, and cascading owner deletion;
+- automatic canonical passes for unavailable human actions with Skip/Fail
+  feedback;
+- private filterable score trends over bounded completed-game summaries;
+- seeded random starting seats for live trainer and local setup;
 - OpenAI Sites production deployment;
 - GitHub source repository;
 - consolidated architecture, database, UI, operations, and planning
@@ -40,11 +44,15 @@ The following foundation is complete:
 | 2 | [AP-02 Production operations and CI](ap/AP-02-operations-ci.md) | P0 | Complete | Current production release |
 | 3 | [AP-03 Session lifecycle and sync visibility](ap/AP-03-session-lifecycle.md) | P1 | Complete | AP-02 operational baseline |
 | 4 | [AP-04 History, replay, and privacy](ap/AP-04-history-replay-privacy.md) | P1 | Complete | AP-03 lifecycle rules |
-| 5 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | In progress — data gate | Sufficient completed trainer games and accounts |
-| 6 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
+| 5 | [AP-07 Automatic turn resolution](ap/AP-07-automatic-turn-resolution.md) | P0 | Complete | Deterministic command flow |
+| 6 | [AP-08 History score trends](ap/AP-08-history-score-trends.md) | P1 | Complete | AP-04 owner-scoped summaries |
+| 7 | [AP-09 Random starting seat](ap/AP-09-random-starting-seat.md) | P1 | Complete | Seeded game creation |
+| 8 | [AP-05 Strength calibration](ap/AP-05-strength-calibration.md) | P2 | In progress — data gate | Sufficient completed trainer games and accounts |
+| 9 | [AP-06 Online multiplayer](ap/AP-06-online-multiplayer.md) | P3 | Later | Stable engine, identity, and operations |
 
-AP-01 through AP-04 are complete. AP-05 now has its reproducible analysis and
-product foundation, but publication remains blocked by the declared data gate.
+AP-01 through AP-04 and the pulled-forward AP-07 through AP-09 are complete.
+AP-05 has its reproducible analysis and product foundation, but publication
+remains blocked by the declared data gate.
 
 ## Dependency view
 
@@ -54,17 +62,26 @@ flowchart LR
     AP02["AP-02 Operations and CI"]
     AP03["AP-03 Session lifecycle"]
     AP04["AP-04 History and replay"]
+    AP07["AP-07 Automatic turn resolution"]
+    AP08["AP-08 History score trends"]
+    AP09["AP-09 Random starting seat"]
     AP05["AP-05 Strength calibration"]
     AP06["AP-06 Online multiplayer"]
 
     AP02 --> AP03
     AP03 --> AP04
+    AP04 --> AP08
+    AP07 --> AP09
     AP04 --> AP05
     AP02 --> AP06
     AP03 --> AP06
 ```
 
 AP-01 is intentionally independent of database work.
+
+AP-07 is implemented before AP-08 and AP-09 so the new automatic command trace
+is stable before opening-seat behavior can hand control between bots and
+humans. AP-08 remains schema-free and reads only compact completed summaries.
 
 ## Decision log
 
@@ -429,6 +446,40 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   opportunities. A fixed environment isolates the seat policy, avoids
   re-running opponents that do not strategically respond to it, and produces a
   clearer paired benchmark without rewriting stored version-3 history.
+
+### D-034 — Unavailable human actions are canonical automatic passes
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: When a pending human white or colored action has no legal mark,
+  apply the existing `pass` command automatically and persist it in sequence.
+  Show `Skipped` unless the colored pass applies the active player's standard
+  no-mark penalty, in which case show `Fail`.
+- Reason: A pass with no alternative is not a decision, while retaining the
+  canonical command keeps replay, persistence, assessment, and rules on one
+  deterministic path.
+
+### D-035 — Private history trends use bounded final summaries
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: The score chart reads only compact participant scores and game
+  metadata from the newest 500 owner-scoped completed summaries. Filtering is
+  client-side by participant name, trainer/local mode, and total player count.
+- Reason: The existing final summary is sufficient for the requested chart;
+  selecting commands or state would increase egress and privacy exposure
+  without improving the result.
+
+### D-036 — Live starting seats are random but replay remains deterministic
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: Setup-started trainer and local games opt into a seeded first-seat
+  draw. The chosen active index and advanced RNG state are part of the initial
+  state. Tests, simulations, and benchmarks remain seat-zero by default unless
+  they opt in explicitly.
+- Reason: Live players should not always open, while deterministic opt-in state
+  preserves reproducibility and avoids silently shifting research baselines.
 
 ## Planning rules
 

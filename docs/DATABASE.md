@@ -48,7 +48,8 @@ write.
    while preserving the true initial state.
 2. Accepted engine commands receive monotonically increasing sequence numbers
    beginning at one.
-3. Human and bot commands are sent in ordered batches of at most 64.
+3. Human, bot, and canonical automatic-pass commands are sent in ordered
+   batches of at most 64.
 4. The latest complete state accompanies every batch.
 5. Sequence multiples of 16 and the terminal state include a replay snapshot.
 6. A completed state updates status, completion time, and final summary.
@@ -60,8 +61,10 @@ write.
    oldest pending batch.
 
 Opening, development remounts, and zero-move restarts do not create a session.
-Rapid restarts retire the old recorder and isolate the new game ID, write token,
-sequence, and visible sync state.
+Live setup creates the recorder from the randomized but deterministic initial
+state before any bot-first opening advances. Rapid restarts retire the old
+recorder and isolate the new game ID, write token, sequence, and visible sync
+state.
 
 ## Lifecycle and retention
 
@@ -108,8 +111,9 @@ management key, dice animation state, or Python batch simulations.
 - `(game_id, sequence)` makes retries idempotent.
 
 Writes remain game-token scoped. Account history uses a separate authorization
-boundary: every list, detail, export, and delete operation derives the stable
-owner from trusted Sites headers and includes it in the database predicate.
+boundary: every list, trend, detail, export, and delete operation derives the
+stable owner from trusted Sites headers and includes it in the database
+predicate.
 Older trusted rows may be linked once by matching their stored trusted email;
 new anonymous games are never claimed implicitly.
 
@@ -137,6 +141,12 @@ shadow policy, seat, and state-shape invariants are validated before writes.
 For list and aggregate views, select compact metadata or `final_stats`. Do not
 fetch `initial_state`, `latest_state`, or snapshot JSON unless replay requires
 them.
+
+The History score-trend query is capped at the newest 501 owner-scoped
+completed sessions so it can report truncation and return at most 500. It
+expands only mode, completion time, total player count, participant name/kind,
+and final score from `final_stats`; commands, states, snapshots, owner metadata,
+emails, and tokens are not selected. This read path uses the existing schema.
 
 ## Calibration extraction
 

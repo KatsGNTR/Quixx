@@ -16,7 +16,9 @@ game. It currently contains:
 
 Trainer setup offers one human against one, two, or three bots. Bot count and
 agent strength are independent controls, and every selected trainer composition
-must remain persistable and visible in history metadata.
+must remain persistable and visible in history metadata. The initial setup is
+required before the first playable match. Its `Start game` action draws a fresh
+seeded first active seat; a bot may therefore open the trainer game.
 
 ## Training signal
 
@@ -50,6 +52,22 @@ unless the user explicitly expands scope.
 The central hub may show the same compact save state without changing its
 accepted dimensions or dice geometry.
 
+Local setup also draws the first roller after `Start game`. Player order and
+physical score-sheet placement do not move when the active index changes.
+
+## Automatic action feedback
+
+- When a pending human phase has no legal mark, record the existing `pass`
+  command automatically instead of requiring a redundant button click.
+- Resolve simultaneous unavailable white actions independently even when
+  another human still has a legal choice.
+- Show a brief red `Skipped` transition when no penalty is applied.
+- Show a brief red `Fail` transition when an automatic colored pass applies the
+  active player's standard no-mark Fehlwurf.
+- Keep both overlays non-interactive, announce them through a polite live
+  region, and preserve the global reduced-motion behavior.
+- Never choose automatically when at least one legal mark exists.
+
 ## Save-state communication
 
 - Before the first command, explain that history starts with the first move.
@@ -81,6 +99,12 @@ opened.
 - Show unsupported or corrupt replay versions as a visible compatibility error.
 - Present versioned JSON export and permanent deletion as game-scoped actions;
   deletion requires confirmation.
+- Place the private score-trend chart before the archive/detail grid. Plot final
+  score against chronological filtered-game number, with participant series
+  and filters for name, trainer/local mode, and total table size.
+- Limit trends to the newest 500 retained completed games and state when the
+  result is truncated. Provide loading, error, empty, and no-filter-match states
+  plus a textual range/count summary, legend, and screen-reader data table.
 
 The history layout may collapse to a single column on narrow screens. Its
 responsive rules are independent of the accepted full-screen iPad table

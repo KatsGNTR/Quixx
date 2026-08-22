@@ -3,6 +3,7 @@ import type { GameCommand, GameState } from "./qwixx.ts";
 
 export const HISTORY_PAGE_SIZE = 10;
 export const HISTORY_PAGE_SIZE_MAX = 25;
+export const HISTORY_TREND_GAME_MAX = 500;
 
 export interface GameSummaryPlayer {
   id: string;
@@ -40,6 +41,32 @@ export interface HistoryListItem {
 export interface HistoryPage {
   games: HistoryListItem[];
   nextCursor: string | null;
+}
+
+export interface HistoryTrendPlayer {
+  name: string;
+  kind: "human" | "bot";
+  score: number;
+}
+
+export interface HistoryTrendGame {
+  gameId: string;
+  mode: GameMode;
+  playerCount: number;
+  completedAt: string;
+  players: HistoryTrendPlayer[];
+}
+
+export interface HistoryTrendResponse {
+  games: HistoryTrendGame[];
+  truncated: boolean;
+  maxGames: number;
+}
+
+export interface HistoryTrendFilters {
+  playerName: string | null;
+  mode: GameMode | null;
+  playerCount: number | null;
 }
 
 export interface HistoryMove {
@@ -91,6 +118,20 @@ export function normalizeHistoryLimit(value: string | null): number {
   const parsed = Number(value);
   if (!Number.isInteger(parsed)) return HISTORY_PAGE_SIZE;
   return Math.min(HISTORY_PAGE_SIZE_MAX, Math.max(1, parsed));
+}
+
+export function filterHistoryTrendGames(
+  games: HistoryTrendGame[],
+  filters: HistoryTrendFilters,
+): HistoryTrendGame[] {
+  const playerName = filters.playerName?.trim().toLocaleLowerCase() ?? null;
+  return games.filter((game) =>
+    (filters.mode === null || game.mode === filters.mode) &&
+    (filters.playerCount === null || game.playerCount === filters.playerCount) &&
+    (playerName === null || game.players.some((player) =>
+      player.name.toLocaleLowerCase() === playerName,
+    )),
+  );
 }
 
 export function encodeHistoryCursor(cursor: HistoryCursor): string {
