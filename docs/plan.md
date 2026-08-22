@@ -27,8 +27,8 @@ The following foundation is complete:
   batches;
 - authenticated completed-game history, deterministic replay, versioned
   per-game export, and cascading owner deletion;
-- automatic canonical passes for unavailable human actions with Skip/Fail
-  feedback;
+- automatic canonical passes for unavailable human actions with sequential
+  `Skipped`/`Wasted` feedback;
 - private filterable score trends with one observed point per completed game,
   a participant-local least-squares trend, and neutral comparison metrics;
 - seeded random starting seats for live trainer and local setup;
@@ -451,7 +451,7 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
 ### D-034 — Unavailable human actions are canonical automatic passes
 
 - Date: 2026-08-22
-- Status: Accepted
+- Status: Superseded by D-039
 - Decision: When a pending human white or colored action has no legal mark,
   apply the existing `pass` command automatically and persist it in sequence.
   Show `Skipped` unless the colored pass applies the active player's standard
@@ -509,6 +509,20 @@ decision changes, keep the old entry, mark it superseded, and add the new one.
   observations. A regression line answers the trend question directly, while
   explicit neutral baselines make mixed table sizes comparable without
   claiming a population rating or opponent-strength model.
+
+### D-039 — Full-screen game feedback is serialized
+
+- Date: 2026-08-22
+- Status: Accepted
+- Decision: Keep the canonical automatic-pass and penalty behavior from D-034,
+  but present a penalty-bearing automatic pass as `Wasted` rather than `Fail`.
+  Show each `Skipped` or `Wasted` notice for 1.6 seconds. Automatic-turn notices
+  have presentation priority; active-player and winner overlays mount only
+  after the notice queue is empty, so their own animations begin afterward.
+- Reason: Concurrent full-screen overlays obscure one another and allow the
+  winner ceremony to expire behind a turn notice. A presentation-only sequence
+  preserves deterministic game and persistence timing while making every
+  state change legible.
 
 ## Planning rules
 

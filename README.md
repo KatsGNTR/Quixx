@@ -38,8 +38,9 @@ management token is included in the browser bundle or repository.
 - A fresh seeded draw chooses the first active seat after `Start game`, so a
   bot may open the match.
 - Human white or colored actions with no legal mark pass automatically with
-  `Skipped` feedback; an unavoidable no-mark active turn reports `Fail` and
-  applies the standard penalty.
+  `Skipped` feedback; an unavoidable no-mark active turn reports `Wasted` and
+  applies the standard penalty. Full-screen feedback is shown sequentially so
+  it never overlaps the next-player or winner ceremony.
 - Standard Qwixx scoring, penalties, row locking, and end-game behavior.
 - Legal-move guidance and the explicitly provisional `training-signal-v4`, an
   uncapped current-score ratio against an Expert Race-to-Lock Seat Shadow that

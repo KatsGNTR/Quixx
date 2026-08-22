@@ -3,7 +3,7 @@
 ## Outcome
 
 Human turns do not stop on an action that has no legal mark. The game records
-the required pass automatically and gives clear, brief feedback when an action
+the required pass automatically and gives clear, readable feedback when an action
 is skipped or an active player receives a Fehlwurf because neither action
 produced a mark.
 
@@ -34,10 +34,14 @@ engine or manufacture a state change that replay cannot reproduce.
   actions until the next human decision or manual roll is required.
 - Show `Skipped` for an automatically passed action that does not create a
   penalty.
-- Show `Fail` when an automatic colored pass ends the active player's turn
+- Show `Wasted` when an automatic colored pass ends the active player's turn
   without any mark and therefore applies a Fehlwurf.
-- Use a short red transition derived from the existing active-player name
-  animation language without changing the accepted iPad geometry.
+- Keep each `Skipped` or `Wasted` notice visible for 1.6 seconds in a red
+  transition derived from the existing active-player name animation language
+  without changing the accepted iPad geometry.
+- Use one mutually exclusive full-screen feedback sequence. Finish queued turn
+  notices before mounting an active-player transition or winner ceremony, so a
+  later animation never runs invisibly behind an earlier one.
 - Announce the feedback through a polite live region and respect reduced-motion
   preferences.
 - Persist every automatic pass with its phase, round, sequence, and resulting
@@ -58,8 +62,10 @@ engine or manufacture a state change that replay cannot reproduce.
 - Consecutive unavailable white actions resolve deterministically.
 - An active player with a white mark but no colored mark sees `Skipped` and
   receives no penalty.
-- An active player with no mark across the turn sees `Fail` and receives
+- An active player with no mark across the turn sees `Wasted` and receives
   exactly one penalty.
+- `Skipped`, `Wasted`, active-player, and winner animations never overlap; each
+  later animation starts only after the preceding feedback has finished.
 - Automatic passes appear in ordered persisted history and replay to the same
   state.
 - Browser, local-table, and iPad surfaces show feedback without blocking later
@@ -71,7 +77,8 @@ engine or manufacture a state change that replay cannot reproduce.
 1. Unit-test unavailable white and colored actions, consecutive automatic
    passes, penalty behavior, and the stop condition when a legal mark exists.
 2. Record an automatically resolved turn and replay its command stream.
-3. Assert the rendered feedback copy and accessible live-region semantics.
+3. Assert the feedback copy, 1.6-second duration, priority order, and accessible
+   live-region semantics.
 4. Run the complete engine, history, build, render, and Python verification
    gates.
 
@@ -83,9 +90,12 @@ engine or manufacture a state change that replay cannot reproduce.
   does not wait behind another human who still has a legal choice.
 - The browser recorder persists the initiating command and every traced bot or
   automatic pass in one ordered batch.
-- Brief red `Skipped` and `Fail` overlays share the active-player transition
-  timing, remain non-interactive, announce politely, and inherit reduced-motion
-  behavior.
+- Red `Skipped` and `Wasted` overlays remain visible for 1.6 seconds, stay
+  non-interactive, announce politely, and become static for reduced-motion
+  users.
+- A single presentation selector gives automatic-turn notices priority over
+  the endgame layer. iPad active-player transitions are held until the notice
+  queue is empty, preventing hidden or partially elapsed animations.
 - Engine regressions cover empty turns, white-mark/no-color turns, concurrent
   white actions, consecutive skips, and the legal-choice stop condition.
 
@@ -95,8 +105,8 @@ engine or manufacture a state change that replay cannot reproduce.
   automation layer never mutates rows, locks, or penalties directly.
 - **Lost history commands:** return the same traced command records used for bot
   advancement and send them through the existing recorder.
-- **Animation backlog:** queue brief notices and never delay canonical state
-  advancement or save acknowledgements.
+- **Animation backlog:** queue notices only in the presentation layer and never
+  delay canonical state advancement or save acknowledgements.
 - **iPad disruption:** render feedback as an overlay without moving scorecards
   or the shared dice hub.
 

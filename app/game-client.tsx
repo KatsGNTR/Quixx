@@ -24,6 +24,11 @@ import {
   GameHistoryRecorder,
   type GameHistorySyncStatus,
 } from "@/lib/game-history-client";
+import {
+  automaticTurnFeedbackCopy,
+  selectGameFeedbackLayer,
+  TURN_RESOLUTION_FEEDBACK_MS,
+} from "@/app/game-feedback";
 
 const COLOR_LABELS: Record<Color, string> = {
   red: "Red",
@@ -42,6 +47,7 @@ const PLAYER_ACCENT_HEX: Record<GameState["players"][number]["accent"], string> 
 const HUMAN_SETUP_ACCENTS = ["plum", "teal", "ochre", "indigo"] as const;
 
 type AccentStyle = CSSProperties & { "--player-accent": string };
+type TurnResolutionStyle = CSSProperties & { "--turn-resolution-duration": string };
 type DiceEmphasis = "current" | "next" | "muted" | "normal";
 type TableSeat = "bottom" | "top";
 type TableDirection = "top" | "top-left" | "top-right" | "bottom" | "bottom-left" | "bottom-right";
@@ -420,22 +426,44 @@ function TurnResolutionOverlay({
   const direction = tableMode && playerIndex >= 0 && game.players.length >= 2
     ? TABLE_DIRECTIONS[game.players.length as 2 | 3 | 4]?.[playerIndex]
     : null;
-  const label = notice.outcome === "failed" ? "Fail" : "Skipped";
+  const copy = automaticTurnFeedbackCopy(notice);
 
   return (
     <div
       className={`turn-resolution-overlay ${notice.outcome} ${direction ? `direction-${direction}` : ""}`}
+      style={{ "--turn-resolution-duration": `${TURN_RESOLUTION_FEEDBACK_MS}ms` } as TurnResolutionStyle}
       role="status"
       aria-live="polite"
-      aria-label={`${notice.playerName}: ${label}`}
+      aria-label={`${notice.playerName}: ${copy.label}`}
     >
       <div className="turn-resolution-copy">
         <span>{notice.playerName}</span>
-        <strong>{label}</strong>
-        <small>{notice.outcome === "failed" ? "Fehlwurf" : `${notice.phase} action`}</small>
+        <strong>{copy.label}</strong>
+        <small>{copy.detail}</small>
       </div>
     </div>
   );
+}
+
+function GameFeedbackOverlays({
+  game,
+  notice,
+  tableMode,
+  onNewGame,
+}: {
+  game: GameState;
+  notice: AutomaticTurnNotice | null;
+  tableMode: boolean;
+  onNewGame: () => void;
+}) {
+  const layer = selectGameFeedbackLayer(game.phase, notice !== null);
+  if (layer === "turn-resolution") {
+    return <TurnResolutionOverlay game={game} notice={notice} tableMode={tableMode} />;
+  }
+  if (layer === "endgame") {
+    return <EndgameOverlay game={game} tableMode={tableMode} onNewGame={onNewGame} />;
+  }
+  return null;
 }
 
 function IpadScoreSheet({
@@ -618,6 +646,7 @@ function IpadTable({
   historyStatus,
   rollReady,
   isRolling,
+  feedbackBlocked,
   onRoll,
   onSubmit,
   onExit,
@@ -627,6 +656,7 @@ function IpadTable({
   historyStatus: GameHistorySyncStatus;
   rollReady: boolean;
   isRolling: boolean;
+  feedbackBlocked: boolean;
   onRoll: () => void;
   onSubmit: (playerId: string, color?: Color, value?: number) => void;
   onExit: () => void;
@@ -645,7 +675,7 @@ function IpadTable({
           ))}
         </div>
         <IpadDiceHub game={game} historyStatus={historyStatus} activeDirection={activeDirection} rollReady={rollReady} isRolling={isRolling} onRoll={onRoll} onExit={onExit} onNewGame={onNewGame} />
-        {game.phase === "roll" && !rollReady && !isRolling && (
+        {game.phase === "roll" && !rollReady && !isRolling && !feedbackBlocked && (
           <div
             className={`active-player-transition direction-${activeDirection}`}
             style={{ "--player-accent": PLAYER_ACCENT_HEX[activePlayer.accent] } as AccentStyle}
@@ -679,6 +709,8 @@ export default function GameClient() {
   const [readyRollKey, setReadyRollKey] = useState<string | null>(null);
   const [isRolling, setIsRolling] = useState(false);
   const [turnNotices, setTurnNotices] = useState<AutomaticTurnNotice[]>([]);
+  const activeTurnNotice = turnNotices[0] ?? null;
+  const hasTurnNotice = activeTurnNotice !== null;
   const actor = currentActor(game);
   const legal = actor ? legalOptions(game, actor.id) : [];
   const viewedPlayer = actor?.kind === "human" ? actor : game.players[0];
@@ -750,18 +782,18 @@ export default function GameClient() {
   }, []);
 
   useEffect(() => {
-    if (!rollKey) return;
+    if (!rollKey || (tableMode && hasTurnNotice)) return;
     const timer = window.setTimeout(() => setReadyRollKey(rollKey), 950);
     return () => window.clearTimeout(timer);
-  }, [rollKey]);
+  }, [hasTurnNotice, rollKey, tableMode]);
 
   useEffect(() => {
-    if (!turnNotices[0]) return;
+    if (!activeTurnNotice) return;
     const timer = window.setTimeout(() => {
       setTurnNotices((current) => current.slice(1));
-    }, 950);
+    }, TURN_RESOLUTION_FEEDBACK_MS);
     return () => window.clearTimeout(timer);
-  }, [turnNotices]);
+  }, [activeTurnNotice]);
 
   const legalCells = new Set(
     legal.filter((option) => option.type === "mark").map((option) => `${option.color}-${option.value}`),
@@ -893,13 +925,13 @@ export default function GameClient() {
           historyStatus={historyStatus}
           rollReady={rollReady}
           isRolling={isRolling}
+          feedbackBlocked={hasTurnNotice}
           onRoll={rollDiceManually}
           onSubmit={submitForPlayer}
           onExit={exitTableMode}
           onNewGame={() => setNewGameOpen(true)}
         />
-        <EndgameOverlay game={game} tableMode onNewGame={() => setNewGameOpen(true)} />
-        <TurnResolutionOverlay game={game} notice={turnNotices[0] ?? null} tableMode />
+        <GameFeedbackOverlays game={game} notice={activeTurnNotice} tableMode onNewGame={() => setNewGameOpen(true)} />
         <NewGameDialog open={newGameOpen} required={!hasStarted} onClose={() => setNewGameOpen(false)} onStart={startGame} />
         <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
       </>
@@ -1082,8 +1114,7 @@ export default function GameClient() {
         </aside>
       </div>
       <footer><span>Rules-aligned standard Qwixx engine</span><span>State v4 · command architecture ready for online rooms</span></footer>
-      <EndgameOverlay game={game} tableMode={false} onNewGame={() => setNewGameOpen(true)} />
-      <TurnResolutionOverlay game={game} notice={turnNotices[0] ?? null} tableMode={false} />
+      <GameFeedbackOverlays game={game} notice={activeTurnNotice} tableMode={false} onNewGame={() => setNewGameOpen(true)} />
       <NewGameDialog open={newGameOpen} required={!hasStarted} onClose={() => setNewGameOpen(false)} onStart={startGame} />
       <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </main>

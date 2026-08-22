@@ -11,7 +11,7 @@ Last verified: 2026-08-22.
 | Application | <https://qwixx-strength-lab.sora-mastery.chatgpt.site> |
 | Hosting | OpenAI Sites, private owner-only access |
 | Sites project | `appgprj_6a6cf80de6388191b08cca056a9a8b15` |
-| Saved Sites release | Version 27 (`prod-sites-v27`) |
+| Saved Sites release | Version 28 (`prod-sites-v28`) |
 | Database | Neon project `ancient-voice-54676683` |
 | Production branch | `br-soft-poetry-ash31l78` |
 | Neon plan and protection | Free; provider branch protection unavailable and disabled |
@@ -256,9 +256,9 @@ policy; missing browser-only commands cannot be reconstructed.
 Redeploy the most recent known-good saved Sites version. Confirm its schema
 requirements remain compatible with production before rollback.
 
-Sites version 26 is the immediate source-compatible rollback candidate for
-version 27. It contains participant-local trend numbering but connects raw
-score observations and does not include regression or selected-player metrics.
+Sites version 27 is the immediate source-compatible rollback candidate for
+version 28. It contains regression trends and selected-player metrics but uses
+the shorter, overlapping `Fail`/`Skipped` presentation from version 27.
 Its saved record retains a source commit plus a deployment archive.
 Rollback validation does not mutate production: confirm the version record and
 archive, compare its migration requirements, then deploy that saved version
