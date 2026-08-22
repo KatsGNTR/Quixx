@@ -18,6 +18,11 @@ import {
   strengthEstimate,
 } from "../lib/qwixx.ts";
 import { seatBalancedStrategies } from "../scripts/benchmark-constellations.ts";
+import {
+  automaticTurnFeedbackCopy,
+  selectGameFeedbackLayer,
+  TURN_RESOLUTION_FEEDBACK_MS,
+} from "../app/game-feedback.ts";
 
 function roll(game: ReturnType<typeof createGame>) {
   return applyCommand(game, { type: "roll", playerId: game.players[game.activeIndex].id });
@@ -37,7 +42,7 @@ test("passing both actions gives the active player one penalty", () => {
   assert.equal(game.round, 2);
 });
 
-test("unavailable human actions auto-pass and collapse an empty active turn to Fail", () => {
+test("unavailable human actions auto-pass and collapse an empty active turn to a failed notice", () => {
   const game = roll(createGame({ humanCount: 1, botCount: 0, seed: 12 }));
   exhaustRows(game.players[0]);
 
@@ -51,6 +56,21 @@ test("unavailable human actions auto-pass and collapse an empty active turn to F
   assert.equal(result.notices[0]?.phase, "color");
   assert.equal(result.state.players[0].penalties, 1);
   assert.equal(result.state.phase, "roll");
+});
+
+test("automatic-turn presentation says Wasted and precedes the winner ceremony", () => {
+  assert.deepEqual(
+    automaticTurnFeedbackCopy({ outcome: "failed", phase: "color" }),
+    { label: "Wasted", detail: "Fehlwurf" },
+  );
+  assert.deepEqual(
+    automaticTurnFeedbackCopy({ outcome: "skipped", phase: "white" }),
+    { label: "Skipped", detail: "white action" },
+  );
+  assert.equal(TURN_RESOLUTION_FEEDBACK_MS, 1_600);
+  assert.equal(selectGameFeedbackLayer("gameover", true), "turn-resolution");
+  assert.equal(selectGameFeedbackLayer("gameover", false), "endgame");
+  assert.equal(selectGameFeedbackLayer("color", false), null);
 });
 
 test("an unavailable colored action skips without a penalty after a white mark", () => {

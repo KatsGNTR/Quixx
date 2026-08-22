@@ -61,11 +61,14 @@ physical score-sheet placement do not move when the active index changes.
   command automatically instead of requiring a redundant button click.
 - Resolve simultaneous unavailable white actions independently even when
   another human still has a legal choice.
-- Show a brief red `Skipped` transition when no penalty is applied.
-- Show a brief red `Fail` transition when an automatic colored pass applies the
-  active player's standard no-mark Fehlwurf.
+- Show a 1.6-second red `Skipped` transition when no penalty is applied.
+- Show a 1.6-second red `Wasted` transition when an automatic colored pass
+  applies the active player's standard no-mark Fehlwurf.
 - Keep both overlays non-interactive, announce them through a polite live
   region, and preserve the global reduced-motion behavior.
+- Serialize automatic-turn, active-player, and winner overlays. A pending turn
+  notice finishes first; the next full-screen transition mounts only afterward
+  and therefore starts its animation from the beginning.
 - Never choose automatically when at least one legal mark exists.
 
 ## Save-state communication

@@ -37,6 +37,12 @@ have no legal mark. Each step still calls `applyCommand` and is recorded like a
 manual human command. UI layout rules and approved responsive changes are
 documented in [`UI.md`](UI.md).
 
+`app/game-feedback.ts` is the presentation-only policy for automatic-turn and
+endgame feedback. It maps the engine's stable `failed` outcome to the visible
+`Wasted` label and selects exactly one full-screen layer at a time. The React
+client drains automatic notices before it mounts the active-player or winner
+transition; this changes neither engine state nor persistence timing.
+
 Important engine features for future online play:
 
 - `whitePending` represents simultaneous white-phase choices;

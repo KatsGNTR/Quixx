@@ -34,8 +34,9 @@ Before cross-cutting work, read:
   replay, simulation, and benchmark callers remain deterministic and opt in
   explicitly when they need randomized starts.
 - A human phase with no legal mark is advanced by a canonical automatic `pass`;
-  it remains ordered and persistable. `Fail` is presentation for the existing
-  active-player penalty, not a separate rule or command.
+  it remains ordered and persistable. `Wasted` is presentation for the existing
+  active-player penalty, not a separate rule or command. Automatic-turn,
+  next-player, and winner overlays remain mutually exclusive and sequential.
 - `training-signal-v4` is explicitly provisional and is not a population
   rating. Do not publish `human-strength-v1-candidate` until every AP-05 data
   and evaluation gate passes.
@@ -103,8 +104,8 @@ Last verified: 2026-08-22.
 - Live site:
   `https://qwixx-strength-lab.sora-mastery.chatgpt.site`.
 - Hosting: OpenAI Sites with a Cloudflare-compatible vinext worker.
-- Current saved Sites release: version 27, recorded by tag
-  `prod-sites-v27`.
+- Current saved Sites release: version 28, recorded by tag
+  `prod-sites-v28`.
 - GitHub Actions runs the required `Required checks` job for pull requests and
   `main`. Branch protection requires it, enforces current-base checks for the
   owner, requires linear history and resolved conversations, and blocks force
@@ -140,8 +141,10 @@ Last verified: 2026-08-22.
 - Trainer and local multiplayer persistence smoke tests passed. Synthetic smoke
   records were removed afterward.
 - Human actions with no legal mark now persist an automatic pass and display
-  `Skipped` or penalty-bearing `Fail` feedback. Live setup randomizes the first
-  active seat from a recorded seed, including complete bot-first openings.
+  `Skipped` or penalty-bearing `Wasted` feedback for 1.6 seconds. Full-screen
+  turn, active-player, and winner feedback is sequenced rather than overlaid.
+  Live setup randomizes the first active seat from a recorded seed, including
+  complete bot-first openings.
 - The Sites runtime has `DATABASE_URL` configured as a secret.
 - An isolated Neon reset-from-parent recovery drill passed on 2026-08-01; its
   disposable branch was deleted after verification.
